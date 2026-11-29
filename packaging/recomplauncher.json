@@ -219,32 +219,32 @@
     {
       "id": "render_scale",
       "label": "Render scale",
-      "help": "Draws everything this many times larger, then fits it to the screen: sharper, more GPU work. Keep 1x on the Steam Deck.",
+      "help": "Draws everything this many times larger, then fits it to the screen: sharper, more GPU work. For 1440p (2K) pick 2x with a 720p game resolution; for 4K, 3x at 720p or 2x at 1080p. Keep 1x on the Steam Deck.",
       "group": "Graphics",
       "choices": [
         {
-          "label": "1x (native)",
+          "label": "1x (native: 720p, or 1080p)",
           "set": {
             "draw_resolution_scale_x": "1",
             "draw_resolution_scale_y": "1"
           }
         },
         {
-          "label": "2x",
+          "label": "2x (2560 x 1440 at 720p, 3840 x 2160 at 1080p)",
           "set": {
             "draw_resolution_scale_x": "2",
             "draw_resolution_scale_y": "2"
           }
         },
         {
-          "label": "3x",
+          "label": "3x (3840 x 2160 at 720p)",
           "set": {
             "draw_resolution_scale_x": "3",
             "draw_resolution_scale_y": "3"
           }
         },
         {
-          "label": "4x",
+          "label": "4x (5120 x 2880 at 720p)",
           "set": {
             "draw_resolution_scale_x": "4",
             "draw_resolution_scale_y": "4"
