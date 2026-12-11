@@ -9,6 +9,14 @@
 #include <map>
 #include <mutex>
 #include <string>
+#include <thread>
+#include <set>
+#include <tuple>
+#include <vector>
+#include <cstring>
+#include <cmath>
+#include <cctype>
+#include <algorithm>
 
 #include <fmt/format.h>
 
@@ -16,6 +24,7 @@
 #include <rex/hook.h>
 #include <rex/logging.h>
 #include <rex/thread.h>
+#include <rex/ui/window.h>
 
 // Generated declarations and the REX_LOAD/STORE and indirect-call macros used by hooks that
 // reproduce recompiled code.
@@ -213,5 +222,750 @@ REX_HOOK_RAW(sub_821A2A10) {
     REX_CALL_INDIRECT_FUNC(ctx.ctr.u32);
     ctx.r11.s64 = 0;
     REX_STORE_U8(ctx.r31.u32 + 4, ctx.r11.u8);
+  }
+}
+
+#if defined(_WIN32)
+// Testing: fs3_debug_scan_float_ms > 0 scans committed guest memory that many ms after the
+// device is created for floats near fs3_debug_scan_float (big-endian) and logs their addresses.
+REXCVAR_DEFINE_INT32(fs3_debug_scan_float_ms, 0, "FIFA Street 3", "Testing: guest memory float scan delay");
+REXCVAR_DEFINE_DOUBLE(fs3_debug_scan_float, 1.7777778, "FIFA Street 3", "Testing: float to scan for");
+namespace {
+void StartFloatScan(uint8_t* membase) {
+  const int32_t delay = REXCVAR_GET(fs3_debug_scan_float_ms);
+  if (delay <= 0) return;
+  std::thread([membase, delay]() {
+    for (int pass = 0; pass < 3; ++pass) {
+      std::this_thread::sleep_for(std::chrono::milliseconds(pass == 0 ? delay : 5000));
+      const float want = float(REXCVAR_GET(fs3_debug_scan_float));
+      int hits = 0;
+      std::string line;
+      for (uint64_t a = 0x40000000; a < 0xA0000000ull;) {
+        MEMORY_BASIC_INFORMATION mbi{};
+        if (!VirtualQuery(membase + a, &mbi, sizeof(mbi))) break;
+        const uint64_t region_end = uint64_t(static_cast<uint8_t*>(mbi.BaseAddress) - membase) + mbi.RegionSize;
+        if (mbi.State == MEM_COMMIT && (mbi.Protect & (PAGE_READWRITE | PAGE_READONLY | PAGE_EXECUTE_READWRITE)) &&
+            !(mbi.Protect & PAGE_GUARD)) {
+          for (uint64_t p = std::max<uint64_t>(a, uint64_t(static_cast<uint8_t*>(mbi.BaseAddress) - membase)) & ~3ull;
+               p + 4 <= region_end && p < 0xA0000000ull; p += 4) {
+            uint32_t be;
+            std::memcpy(&be, membase + p, 4);
+            const uint32_t v = _byteswap_ulong(be);
+            float f;
+            std::memcpy(&f, &v, 4);
+            if (std::abs(f - want) < 0.0005f) {
+              if (hits < 300) line += fmt::format(" {:08X}={:.6f}", uint32_t(p), f);
+              ++hits;
+            }
+          }
+        }
+        a = region_end;
+      }
+      REXLOG_INFO("fs3 scan pass {}: {} hits of {:.6f}:{}", pass, hits, want, line);
+    }
+  }).detach();
+}
+}  // namespace
+#endif
+
+
+#if defined(_WIN32)
+#include <dbghelp.h>
+// Testing: fs3_debug_watch_addr (guest address, hex) makes its host page read-only once the device
+// exists; the first writes to that page log the recompiled function that wrote (then the page is
+// writable again and re-armed 1 s later, up to 20 times).
+REXCVAR_DEFINE_STRING(fs3_debug_watch_addr, "", "FIFA Street 3", "Testing: guest address to watch");
+namespace {
+uint8_t* g_watch_page = nullptr;
+std::atomic<int> g_watch_hits{0};
+uint32_t g_watch_offset = 0;
+LONG CALLBACK WatchHandler(EXCEPTION_POINTERS* info) {
+  if (!g_watch_page) {
+    return EXCEPTION_CONTINUE_SEARCH;
+  }
+  if (info->ExceptionRecord->ExceptionCode == EXCEPTION_SINGLE_STEP) {
+    DWORD o;
+    VirtualProtect(g_watch_page, 4096, PAGE_READONLY, &o);
+    return EXCEPTION_CONTINUE_EXECUTION;
+  }
+  if (info->ExceptionRecord->ExceptionCode != EXCEPTION_ACCESS_VIOLATION) {
+    return EXCEPTION_CONTINUE_SEARCH;
+  }
+  auto* addr = reinterpret_cast<uint8_t*>(info->ExceptionRecord->ExceptionInformation[1]);
+  if (addr < g_watch_page || addr >= g_watch_page + 4096) {
+    return EXCEPTION_CONTINUE_SEARCH;
+  }
+  DWORD old;
+  VirtualProtect(g_watch_page, 4096, PAGE_READWRITE, &old);
+  const uint32_t offset = uint32_t(addr - g_watch_page);
+  if (offset + 0x40 >= g_watch_offset && offset < g_watch_offset + 0x40 && g_watch_hits < 40) {
+    ++g_watch_hits;
+    char buffer[sizeof(SYMBOL_INFO) + 256] = {};
+    auto* sym = reinterpret_cast<SYMBOL_INFO*>(buffer);
+    sym->SizeOfStruct = sizeof(SYMBOL_INFO);
+    sym->MaxNameLen = 255;
+    DWORD64 disp = 0;
+    const char* name =
+        SymFromAddr(GetCurrentProcess(), info->ContextRecord->Rip, &disp, sym) ? sym->Name : "?";
+    std::string first = std::string(name) + fmt::format("+{:X}", uint64_t(disp));
+    void* frames[10] = {};
+    const USHORT n = RtlCaptureStackBackTrace(0, 10, frames, nullptr);
+    std::string chain;
+    for (USHORT i = 5; i < n; ++i) {
+      DWORD64 d2 = 0;
+      if (SymFromAddr(GetCurrentProcess(), DWORD64(frames[i]), &d2, sym)) {
+        chain += std::string(" < ") + sym->Name;
+      }
+    }
+    REXLOG_INFO("fs3 watch: write at page offset {:03X} by {}{}", offset, first, chain);
+  }
+  info->ContextRecord->EFlags |= 0x100;  // trap after the write, then re-protect
+  return EXCEPTION_CONTINUE_EXECUTION;
+}
+void StartWatch(uint8_t* membase) {
+  const std::string text = REXCVAR_GET(fs3_debug_watch_addr);
+  if (text.empty()) return;
+  const uint32_t guest = uint32_t(std::stoul(text, nullptr, 16));
+  SymSetOptions(SYMOPT_UNDNAME | SYMOPT_DEFERRED_LOADS);
+  SymInitialize(GetCurrentProcess(), nullptr, TRUE);
+  g_watch_page = reinterpret_cast<uint8_t*>(uintptr_t(membase + guest) & ~uintptr_t(4095));
+  g_watch_offset = guest & 4095;
+  AddVectoredExceptionHandler(1, WatchHandler);
+  DWORD o;
+  VirtualProtect(g_watch_page, 4096, PAGE_READONLY, &o);
+  REXLOG_INFO("fs3 watch: armed");
+}
+}  // namespace
+#endif
+
+// ---- Aspect ratio: 16:10, 21:9, 32:9 --------------------------------------------------------
+//
+// Stage B option (off = the original 16:9). The game picks its render size once at start in
+// sub_82249600 from the console's video mode (1920 x 1080 for an exact 1080p mode, 1280 x 720 for
+// other widescreen modes, 1024 x 768 for 4:3) and keeps it in globals that everything else reads:
+//   0x8269E7A4 / 0x8269E7A8  render width / height (int)
+//   0x8269E7AC / 0x8269E7B0  the same as floats (GetScreenWidth / GetScreenHeight for the UI scripts,
+//                            post effects)
+//   0x8269E7B4               aspect, 16/9 (the 3D cameras' projections read it)
+// Setting all five makes the game render a wider frame with a wider 3D view (Hor+: same height,
+// more to the sides) or, below 16:9, a taller frame. Checked 2026-12-11: 1680 x 720 (21:9) and
+// 2560 x 720 (32:9) in a match at a locked 60 FPS on the PC (RTX 5070 Ti).
+//
+// The UI (EA's APT player) draws its 1280 x 720 stage with an orthographic matrix in vertex
+// constants c0-c3 (x' = x * 2/1280 - 1, y' = y * -2/720 + 1), uploaded through
+// SetVertexShaderConstantF (sub_82506F88) from one call site (0x824BBADC). That matrix is scaled so
+// the stage keeps its shape, centred: 16:9 menus and HUD, art past the stage edges still drawn.
+REXCVAR_DEFINE_STRING(aspect_ratio, "16:9", "FIFA Street 3",
+                      "Picture shape: 16:9 (original), auto (the display's), 16:10, 21:9, 32:9, or "
+                      "any W:H. Wider screens see more to the sides; the menus and HUD keep 16:9")
+    .lifecycle(rex::cvar::Lifecycle::kRequiresRestart);
+// Low-end GPUs: draw the game below its 720p (the picture is scaled up to the window). 0 = the
+// game's own height (720, or 1080 in a 1080p video mode).
+REXCVAR_DEFINE_INT32(render_height, 0, "FIFA Street 3",
+                     "Height the game draws at: 0 = the game's (720 / 1080), or 360-720 for weak "
+                     "GPUs (the picture is scaled up to the window)")
+    .range(0, 1080)
+    .lifecycle(rex::cvar::Lifecycle::kRequiresRestart);
+
+namespace {
+constexpr float kStageAspect = 16.0f / 9.0f;
+constexpr float kStageW = 1280.0f, kStageH = 720.0f;  // the UI (APT) stage
+std::atomic<float> g_hud_shift_x{0.0f};  // stage units added on each side (0 = 16:9)
+std::atomic<float> g_hud_shift_y{0.0f};
+std::atomic<bool> g_apt_in_match{false};  // the score bar was drawn in the last UI walk
+// The APT layer (root child level) and the movie inside it (its child's level) being drawn now.
+thread_local uint32_t g_apt_layer = 0;
+thread_local uint32_t g_apt_movie = 0;
+thread_local uint32_t g_apt_path[8] = {};  // debug: the object at each depth
+// The goal screen's full-screen art (see sub_8233A638) is being drawn: scaled to cover the screen.
+thread_local bool g_apt_cover_now = false;
+constexpr uint32_t kLevelMatchOverlays = 0x404B;  // in-match overlays (score bar, replay box, goals)
+constexpr uint32_t kMovieScoreBar = 0x4015;        // inside it, only drawn during a match
+constexpr uint32_t kMovieGoalScreen = 0x401F;      // inside it, the goal scorer screen
+// The 2D vertex buffer (sub_821C6860 reserves, sub_821C6750 adds batches): vertices from this
+// index on were written by the game and not moved yet. Callers can add the same vertices in more
+// than one batch; each is moved once.
+thread_local uint32_t g_2d_buffer = 0;
+thread_local uint32_t g_2d_fresh_from = 0;
+std::atomic<bool> g_aspect_active{false};
+
+// The aspect asked for, or 0 for the original.
+double RequestedAspect() {
+  std::string text = REXCVAR_GET(aspect_ratio);
+  for (auto& c : text) {
+    c = char(std::tolower(static_cast<unsigned char>(c)));
+  }
+  if (text.empty() || text == "16:9" || text == "original") {
+    return 0.0;
+  }
+  if (text == "auto") {
+    const auto displays = rex::ui::EnumerateDisplays();
+    if (displays.empty()) {
+      return 0.0;
+    }
+    int index = rex::cvar::Query<int32_t>("monitor") - 1;
+    if (index < 0 || index >= int(displays.size())) {
+      index = 0;
+    }
+    const auto& d = displays[size_t(index)];
+    return d.width > 0 && d.height > 0 ? double(d.width) / double(d.height) : 0.0;
+  }
+  // "21:9" is the marketing name of 64:27 (2560 x 1080) displays.
+  if (text == "21:9") {
+    return 64.0 / 27.0;
+  }
+  const size_t colon = text.find(':');
+  if (colon == std::string::npos) {
+    return 0.0;
+  }
+  try {
+    const double w = std::stod(text.substr(0, colon));
+    const double h = std::stod(text.substr(colon + 1));
+    return w > 0.0 && h > 0.0 ? w / h : 0.0;
+  } catch (...) {
+    return 0.0;
+  }
+}
+
+void StoreFloat(uint8_t* base, uint32_t address, float value) {
+  uint32_t bits;
+  std::memcpy(&bits, &value, 4);
+  REX_STORE_U32(address, bits);
+}
+}  // namespace
+
+REX_HOOK_RAW(sub_82249600) {
+  __imp__sub_82249600(ctx, base);
+#if defined(_WIN32)
+  static bool debug_started = false;
+  if (!debug_started) {
+    debug_started = true;
+    StartFloatScan(base);
+    StartWatch(base);
+  }
+#endif
+  const uint32_t width = REX_LOAD_U32(0x8269E7A4);
+  const uint32_t height = REX_LOAD_U32(0x8269E7A8);
+  double aspect = RequestedAspect();
+  const int32_t wanted_height = REXCVAR_GET(render_height);
+  const bool lower = wanted_height >= 360 && uint32_t(wanted_height) < height;
+  const bool reshape = aspect > 0.0 && std::abs(aspect - kStageAspect) >= 0.01;
+  // Only from the widescreen sizes (not the 4:3 1024 x 768 one), and only a real change.
+  if (width * 9 != height * 16 || (!lower && !reshape)) {
+    REXLOG_INFO("fs3: render size {} x {} (aspect 16:9)", width, height);
+    return;
+  }
+  if (!reshape) {
+    aspect = kStageAspect;
+  }
+  // Clamp to what the GPU emulation handles well (EDRAM tiling): 1.2 (6:5) to 4 (36:9).
+  const double a = std::clamp(aspect, 1.2, 4.0);
+  const uint32_t base_height = lower ? uint32_t(wanted_height) & ~3u : height;
+  const uint32_t base_width = uint32_t(std::lround(double(base_height) * 16.0 / 9.0 / 4.0)) * 4;
+  uint32_t new_width = base_width;
+  uint32_t new_height = base_height;
+  if (a > kStageAspect + 0.005) {
+    new_width = uint32_t(std::lround(double(base_height) * a / 8.0)) * 8;
+  } else if (a < kStageAspect - 0.005) {
+    new_height = uint32_t(std::lround(double(base_width) / a / 8.0)) * 8;
+  }
+  // No more pixels than the game's own 1920 x 1080: from the 1080p mode, 2560 x 1080 overflows
+  // the game's GPU command buffers (crash on the way into the menus, 2026-12-11), while
+  // 2560 x 720 from the 720p mode is fine. A sharper ultrawide picture comes from the render
+  // scale instead.
+  constexpr double kMaxPixels = 1920.0 * 1080.0;
+  if (double(new_width) * double(new_height) > kMaxPixels) {
+    new_height = uint32_t(std::sqrt(kMaxPixels / a) / 8.0) * 8;
+    new_width = uint32_t(double(new_height) * a / 8.0) * 8;
+  }
+  REX_STORE_U32(0x8269E7A4, new_width);
+  REX_STORE_U32(0x8269E7A8, new_height);
+  StoreFloat(base, 0x8269E7AC, float(new_width));
+  StoreFloat(base, 0x8269E7B0, float(new_height));
+  StoreFloat(base, 0x8269E7B4, float(new_width) / float(new_height));
+  g_aspect_active = reshape;
+  if (reshape) {
+    const float screen_aspect = float(new_width) / float(new_height);
+    if (screen_aspect > kStageAspect) {
+      g_hud_shift_x = (kStageH * screen_aspect - kStageW) * 0.5f;
+    } else {
+      g_hud_shift_y = (kStageW / screen_aspect - kStageH) * 0.5f;
+    }
+  }
+  rex::cvar::SetFlagByName("present_frontbuffer_aspect", "true");
+  REXLOG_INFO("fs3: render size {} x {} for aspect {:.4f} (game picked {} x {})", new_width,
+              new_height, float(new_width) / float(new_height), width, height);
+}
+
+REXCVAR_DEFINE_INT32(fs3_debug_log_ui_constants, 0, "FIFA Street 3/Debug",
+                     "Log this many UI (APT) vertex-constant uploads")
+    .range(0, 100000)
+    .lifecycle(rex::cvar::Lifecycle::kHotReload)
+    .debug_only();
+
+REXCVAR_DEFINE_INT32(fs3_debug_log_2d, 0, "FIFA Street 3/Debug",
+                     "Log this many 2D overlay batches and text items (HUD, pause menu)")
+    .range(0, 100000)
+    .lifecycle(rex::cvar::Lifecycle::kHotReload)
+    .debug_only();
+
+namespace {
+float LoadFloat(uint8_t* base, uint32_t address) {
+  const uint32_t bits = REX_LOAD_U32(address);
+  float f;
+  std::memcpy(&f, &bits, 4);
+  return f;
+}
+std::string GuestChain(PPCContext& ctx, uint8_t* base, int depth_max) {
+  std::string chain = fmt::format(" {:08X}", uint32_t(ctx.lr));
+#if defined(_WIN32)
+  auto readable = [&](uint32_t address) {
+    MEMORY_BASIC_INFORMATION info{};
+    return VirtualQuery(base + address, &info, sizeof(info)) == sizeof(info) &&
+           info.State == MEM_COMMIT && (info.Protect & (PAGE_READONLY | PAGE_READWRITE)) &&
+           address + 4 <= uint32_t(uintptr_t(info.BaseAddress) - uintptr_t(base)) +
+                              uint32_t(info.RegionSize);
+  };
+  uint32_t sp = uint32_t(ctx.r1.u32);
+  for (int depth = 0; depth < depth_max && readable(sp); ++depth) {
+    sp = REX_LOAD_U32(sp);
+    if (sp < 0x70000000 || sp >= 0x80000000 || !readable(sp - 8)) {
+      break;
+    }
+    chain += fmt::format(" {:08X}", uint32_t(REX_LOAD_U32(sp - 8)));
+  }
+#endif
+  return chain;
+}
+}  // namespace
+
+// 2D overlay interface (the manager object + 0x88), used by the HUD and in-game menus:
+//   sub_821C6860(iface, n): reserve n vertices (24 bytes each) in the locked dynamic buffer
+//                           (iface + 0x70 = locked pointer, + 0x74 = vertices used)
+//   sub_821C6750(iface, type, first, count, texture, a, b): add a draw batch (type 1 =
+//                           triangle list of `count` triangles, 0 = line list)
+//   sub_821C67E0(iface, ...): add a text item
+// sub_821C6860(iface, n): reserve n vertices (24 bytes: x y z colour u v) in the 2D vertex
+// buffer (iface + 0x70, locked on first use each frame; iface + 0x74 = vertices used).
+REX_HOOK_RAW(sub_821C6860) {
+  const uint32_t iface = ctx.r3.u32;
+  const uint32_t used = REX_LOAD_U32(iface + 0x70) ? uint32_t(REX_LOAD_U32(iface + 0x74)) : 0u;
+  __imp__sub_821C6860(ctx, base);
+  const uint32_t buffer = REX_LOAD_U32(iface + 0x70);
+  if (buffer != g_2d_buffer || used < g_2d_fresh_from) {
+    g_2d_buffer = buffer;
+    g_2d_fresh_from = used;
+  }
+}
+
+REXCVAR_DEFINE_BOOL(fs3_debug_log_big_2d, false, "FIFA Street 3/Debug",
+                    "Log each new 2D batch at least 800 units wide (once per texture and size)")
+    .lifecycle(rex::cvar::Lifecycle::kHotReload);
+REXCVAR_DEFINE_BOOL(fs3_debug_log_hud_anchor, false, "FIFA Street 3/Debug",
+                    "Log each HUD element placed at the screen edges (wide screens)")
+    .lifecycle(rex::cvar::Lifecycle::kHotReload);
+
+REX_HOOK_RAW(sub_821C6750) {
+  // Wide (or tall) screens: some 2D art has to cover the whole screen, scaled from the centre.
+  //  - untextured quads covering the stage (the pause dim, fades): stretched;
+  //  - textured quads covering the stage in the in-match layer (replay haze, wipes): scaled
+  //    evenly until they cover the screen, so the art keeps its shape;
+  //  - the goal screen's full-screen art (g_apt_cover_now): scaled evenly the same way, every
+  //    piece, so they stay together; its score splat, badge and text stay as they are.
+  // Menus keep their 16:9 art.
+  const float shift_x = g_hud_shift_x.load(std::memory_order_relaxed);
+  const float shift_y = g_hud_shift_y.load(std::memory_order_relaxed);
+  const uint32_t buffer = REX_LOAD_U32(ctx.r3.u32 + 0x70);
+  if ((shift_x > 0.0f || shift_y > 0.0f) && ctx.r4.u32 == 1 && buffer == g_2d_buffer) {
+    const bool textured = ctx.r7.u32 != 0;
+    const bool match_layer = g_apt_layer == kLevelMatchOverlays;
+    const bool goal_screen = match_layer && g_apt_movie == kMovieGoalScreen;
+    const uint32_t first = ctx.r5.u32, triangles = ctx.r6.u32;
+    const float stretch_x = (kStageW + 2.0f * shift_x) / kStageW;
+    const float stretch_y = (kStageH + 2.0f * shift_y) / kStageH;
+    const float cover = std::max(stretch_x, stretch_y);
+    for (uint32_t q = 0; q + 1 < triangles && q < 512; q += 2) {
+      const uint32_t index = first + q * 3;
+      if (index < g_2d_fresh_from) {
+        continue;
+      }
+      const uint32_t v0 = buffer + index * 24;
+      float x0 = 1e9f, x1 = -1e9f, y0 = 1e9f, y1 = -1e9f;
+      for (uint32_t i = 0; i < 6; ++i) {
+        const float x = LoadFloat(base, v0 + i * 24), y = LoadFloat(base, v0 + i * 24 + 4);
+        x0 = std::min(x0, x); x1 = std::max(x1, x);
+        y0 = std::min(y0, y); y1 = std::max(y1, y);
+      }
+      const bool covers_stage =
+          x0 <= 2.0f && x1 >= kStageW - 4.0f && y0 <= 2.0f && y1 >= kStageH - 2.0f;
+      float sx = 1.0f, sy = 1.0f;
+      if (covers_stage && !textured) {
+        sx = stretch_x;
+        sy = stretch_y;
+      } else if ((covers_stage && match_layer) || (goal_screen && g_apt_cover_now)) {
+        sx = sy = cover;
+      } else {
+        continue;
+      }
+      for (uint32_t i = 0; i < 6; ++i) {
+        const uint32_t v = v0 + i * 24;
+        StoreFloat(base, v, kStageW * 0.5f + (LoadFloat(base, v) - kStageW * 0.5f) * sx);
+        StoreFloat(base, v + 4, kStageH * 0.5f + (LoadFloat(base, v + 4) - kStageH * 0.5f) * sy);
+      }
+    }
+    g_2d_fresh_from = std::max(g_2d_fresh_from, first + triangles * 3);
+  }
+  if (REXCVAR_GET(fs3_debug_log_big_2d)) {
+    const uint32_t buffer = REX_LOAD_U32(ctx.r3.u32 + 0x70);
+    const uint32_t vertices = ctx.r6.u32 * (ctx.r4.u32 == 1 ? 3 : 2);
+    float x0 = 1e9f, x1 = -1e9f, y0 = 1e9f, y1 = -1e9f;
+    for (uint32_t i = 0; buffer && i < std::min(vertices, 4096u); ++i) {
+      const uint32_t v = buffer + (ctx.r5.u32 + i) * 24;
+      x0 = std::min(x0, LoadFloat(base, v)); x1 = std::max(x1, LoadFloat(base, v));
+      y0 = std::min(y0, LoadFloat(base, v + 4)); y1 = std::max(y1, LoadFloat(base, v + 4));
+    }
+    static std::set<std::tuple<uint32_t, int, int, int, int>> seen;
+    if ((x1 - x0 >= 800.0f || g_apt_movie == kMovieGoalScreen) &&
+        seen.emplace(ctx.r7.u32, int(x0) / 8, int(x1) / 8, int(y0) / 8, int(y1) / 8).second) {
+      REXLOG_INFO("fs3 big batch: layer {:04X} movie {:04X} type {} count {} tex {:08X} "
+                  "x {:.0f}..{:.0f} y {:.0f}..{:.0f} in_match {} path {:08X} {:08X} {:08X} {:08X} "
+                  "cover {}",
+                  g_apt_layer, g_apt_movie, ctx.r4.u32, ctx.r6.u32, ctx.r7.u32,
+                  x0, x1, y0, y1, g_apt_in_match.load() ? 1 : 0, g_apt_path[3], g_apt_path[4],
+                  g_apt_path[5], g_apt_path[6], g_apt_cover_now ? 1 : 0);
+    }
+  }
+  if (REXCVAR_GET(fs3_debug_log_2d) > 0) {
+    REXCVAR_SET(fs3_debug_log_2d, REXCVAR_GET(fs3_debug_log_2d) - 1);
+    const uint32_t iface = ctx.r3.u32;
+    const uint32_t type = ctx.r4.u32, first = ctx.r5.u32, count = ctx.r6.u32;
+    const uint32_t buffer = REX_LOAD_U32(iface + 0x70);
+    const uint32_t vertices = count * (type == 1 ? 3 : 2);
+    float x0 = 1e9f, x1 = -1e9f, y0 = 1e9f, y1 = -1e9f;
+    std::string v0;
+    if (buffer) {
+      for (uint32_t i = 0; i < std::min(vertices, 4096u); ++i) {
+        const uint32_t v = buffer + (first + i) * 24;
+        const float x = LoadFloat(base, v), y = LoadFloat(base, v + 4);
+        x0 = std::min(x0, x); x1 = std::max(x1, x);
+        y0 = std::min(y0, y); y1 = std::max(y1, y);
+      }
+      const uint32_t v = buffer + first * 24;
+      v0 = fmt::format("{:.1f} {:.1f} {:.2f} {:08X} {:.3f} {:.3f}", LoadFloat(base, v),
+                       LoadFloat(base, v + 4), LoadFloat(base, v + 8),
+                       uint32_t(REX_LOAD_U32(v + 12)), LoadFloat(base, v + 16),
+                       LoadFloat(base, v + 20));
+    }
+    REXLOG_INFO("fs3 2d batch: type {} first {} count {} tex {:08X} x {:.0f}..{:.0f} y {:.0f}..{:.0f}"
+                " v0 [{}] chain{}",
+                type, first, count, uint32_t(ctx.r7.u32), x0, x1, y0, y1, v0,
+                GuestChain(ctx, base, 4));
+  }
+  __imp__sub_821C6750(ctx, base);
+}
+
+REX_HOOK_RAW(sub_821C67E0) {
+  if (REXCVAR_GET(fs3_debug_log_2d) > 0) {
+    REXCVAR_SET(fs3_debug_log_2d, REXCVAR_GET(fs3_debug_log_2d) - 1);
+    REXLOG_INFO("fs3 2d text: r4 {:08X} r5 {:08X} r6 {:08X} r7 {:08X} chain{}", ctx.r4.u32,
+                ctx.r5.u32, ctx.r6.u32, ctx.r7.u32, GuestChain(ctx, base, 4));
+  }
+  __imp__sub_821C67E0(ctx, base);
+}
+
+// EA's UI player (APT) walks its display tree in sub_8234F6C8(first_child, ?, ctx, r20, depth,
+// ...): for each sibling it calls obj->vtable[1](obj, ctx, r20, depth) (push transform), recurses
+// into the children, then obj->vtable[3] (pop); leaves draw through obj->vtable[4].
+REX_HOOK_RAW(sub_8234F6C8) {
+  if (false && ctx.r3.u32) {
+    REXCVAR_SET(fs3_debug_log_2d, REXCVAR_GET(fs3_debug_log_2d) - 1);
+    const uint32_t obj = ctx.r3.u32;
+    const uint32_t vt = REX_LOAD_U32(obj);
+    REXLOG_INFO("fs3 apt list: obj {:08X} vt {:08X} [1] {:08X} [3] {:08X} [4] {:08X} ctx {:08X} r4 {:08X} "
+                "r6 {:08X} depth {} words {:08X} {:08X} {:08X} {:08X} {:08X} {:08X} {:08X} {:08X}",
+                obj, vt, uint32_t(REX_LOAD_U32(vt + 4)), uint32_t(REX_LOAD_U32(vt + 12)),
+                uint32_t(REX_LOAD_U32(vt + 16)), ctx.r5.u32, ctx.r4.u32, ctx.r6.u32, ctx.r7.s32,
+                uint32_t(REX_LOAD_U32(obj + 4)), uint32_t(REX_LOAD_U32(obj + 8)),
+                uint32_t(REX_LOAD_U32(obj + 12)), uint32_t(REX_LOAD_U32(obj + 16)),
+                uint32_t(REX_LOAD_U32(obj + 20)), uint32_t(REX_LOAD_U32(obj + 24)),
+                uint32_t(REX_LOAD_U32(obj + 28)), uint32_t(REX_LOAD_U32(obj + 32)));
+  }
+  __imp__sub_8234F6C8(ctx, base);
+}
+
+// sub_8233A638(ctx, obj): push obj's transform (obj + 8 = matrix pointer, a b c d tx ty floats;
+// 0 = identity; + 0xc colour transform; + 0x14 3D rotation) onto the render context.
+// sub_82339280(ctx, obj): pop it. Containers push before their children, leaves around their draw.
+namespace {
+// HUD at the screen edges. The UI stage is 1280 x 720; on a wider (or taller) screen it is drawn
+// centred, and each element is moved to the edge it belongs to. An element is the first object
+// on a branch of the display tree that has its own position: placed in the left third of the
+// stage it moves left by the extra width on each side, in the right third it moves right, in
+// the middle it stays (the score bar, the clock). The same for top / bottom on 16:10.
+struct AptFrame {
+  float a, b, c, d, tx, ty;  // world matrix (x' = a x + c y + tx, y' = b x + d y + ty)
+  bool decided;              // an ancestor (or this) already decided the anchor
+  bool anchor_ok;            // inside a layer whose elements go to the edges
+  // Goal screen (movie 0x401F): a group at the stage's corner is full-screen art, scaled to
+  // cover the screen; a group inside it placed elsewhere (the score splat, badge and text) is
+  // not. Decided on the movie's top two levels; everything deeper inherits.
+  bool cover = false;
+  bool cover_decided = false;
+};
+thread_local std::vector<AptFrame> g_apt_stack;
+thread_local int g_apt_depth = 0;
+// Layers (APT levels, at obj + 0x18 >> 16 on the root's children): 0x4009 backgrounds, 0x400A
+// menu screens, 0x404B in-match overlays (score bar, clock, replay box, help pop-ups), 0x4065
+// screen titles, 0x4066 the music ticker. Only the in-match overlays and, during a match, the
+// ticker move to the edges; menus keep their 16:9 layout.
+constexpr uint32_t kLevelTicker = 0x4066;
+thread_local bool g_apt_match_layer_seen = false;
+}  // namespace
+
+REX_HOOK_RAW(sub_8233A638) {
+  const uint32_t obj = ctx.r4.u32;
+  const uint32_t m = REX_LOAD_U32(obj + 8);
+  if (REXCVAR_GET(fs3_debug_log_2d) > 0 && g_apt_depth <= 3) {
+    REXCVAR_SET(fs3_debug_log_2d, REXCVAR_GET(fs3_debug_log_2d) - 1);
+    std::string mat = "identity";
+    if (m) {
+      mat = fmt::format("{:.3f} {:.3f} {:.3f} {:.3f} tx {:.1f} ty {:.1f}", LoadFloat(base, m),
+                        LoadFloat(base, m + 4), LoadFloat(base, m + 8), LoadFloat(base, m + 12),
+                        LoadFloat(base, m + 16), LoadFloat(base, m + 20));
+    }
+    REXLOG_INFO("fs3 apt push: depth {} obj {:08X} level {:04X} char {:08X} {}", g_apt_depth, obj,
+                uint32_t(REX_LOAD_U32(obj + 0x18)) >> 16, uint32_t(REX_LOAD_U32(obj + 4)), mat);
+  }
+  ++g_apt_depth;
+
+  const AptFrame parent = g_apt_stack.empty() ? AptFrame{1, 0, 0, 1, 0, 0, false, false}
+                                              : g_apt_stack.back();
+  float la = 1, lb = 0, lc = 0, ld = 1, ltx = 0, lty = 0;
+  if (m) {
+    la = LoadFloat(base, m);
+    lb = LoadFloat(base, m + 4);
+    lc = LoadFloat(base, m + 8);
+    ld = LoadFloat(base, m + 12);
+    ltx = LoadFloat(base, m + 16);
+    lty = LoadFloat(base, m + 20);
+  }
+  AptFrame frame;
+  frame.a = parent.a * la + parent.c * lb;
+  frame.b = parent.b * la + parent.d * lb;
+  frame.c = parent.a * lc + parent.c * ld;
+  frame.d = parent.b * lc + parent.d * ld;
+  frame.tx = parent.a * ltx + parent.c * lty + parent.tx;
+  frame.ty = parent.b * ltx + parent.d * lty + parent.ty;
+  frame.decided = parent.decided;
+  frame.anchor_ok = parent.anchor_ok;
+  if (g_apt_stack.empty()) {
+    // The root: a new walk of the display tree.
+    g_apt_in_match = g_apt_match_layer_seen;
+    g_apt_match_layer_seen = false;
+  } else if (g_apt_stack.size() == 2) {
+    g_apt_movie = uint32_t(REX_LOAD_U32(obj + 0x18)) >> 16;
+    if (g_apt_layer == kLevelMatchOverlays && g_apt_movie == kMovieScoreBar) {
+      g_apt_match_layer_seen = true;
+    }
+  } else if (g_apt_stack.size() == 1) {
+    const uint32_t level = uint32_t(REX_LOAD_U32(obj + 0x18)) >> 16;
+    g_apt_layer = level;
+    g_apt_movie = 0;
+    frame.anchor_ok = level == kLevelMatchOverlays ||
+                      (level == kLevelTicker && (g_apt_match_layer_seen || g_apt_in_match));
+  }
+
+  frame.cover = parent.cover;
+  frame.cover_decided = parent.cover_decided;
+  // Decided at the movie's top two levels only: deeper, the art's own pieces each have their
+  // own place.
+  if (g_apt_movie == kMovieGoalScreen && g_apt_stack.size() >= 4 && g_apt_stack.size() <= 5 &&
+      !frame.cover_decided) {
+    // Measured in the movie's own space (it zooms in slowly while it shows): the full-screen
+    // art sits at the stage's corner, half a stage up and left of the movie's centre.
+    const AptFrame& root = g_apt_stack[3];
+    const float rdet = root.a * root.d - root.b * root.c;
+    bool at_corner = false;
+    if (std::abs(rdet) > 1e-6f) {
+      const float wx = frame.tx - root.tx, wy = frame.ty - root.ty;
+      const float px = (root.d * wx - root.c * wy) / rdet;
+      const float py = (-root.b * wx + root.a * wy) / rdet;
+      at_corner = std::abs(px + kStageW * 0.5f) < 48.0f && std::abs(py + kStageH * 0.5f) < 48.0f;
+    }
+    if (frame.cover && !at_corner) {
+      frame.cover = false;
+      frame.cover_decided = true;
+    } else if (!frame.cover && at_corner) {
+      frame.cover = true;
+    }
+  }
+
+  const float shift_x = g_hud_shift_x.load(std::memory_order_relaxed);
+  const float shift_y = g_hud_shift_y.load(std::memory_order_relaxed);
+  float dx = 0.0f, dy = 0.0f;
+  if (frame.anchor_ok && !frame.decided && m && (std::abs(ltx) > 0.5f || std::abs(lty) > 0.5f)) {
+    frame.decided = true;
+    if (shift_x > 0.0f) {
+      dx = frame.tx < kStageW / 3.0f ? -shift_x : frame.tx > kStageW * 2.0f / 3.0f ? shift_x : 0.0f;
+    }
+    if (shift_y > 0.0f) {
+      dy = frame.ty < kStageH / 3.0f ? -shift_y : frame.ty > kStageH * 2.0f / 3.0f ? shift_y : 0.0f;
+    }
+  }
+  // Move in world units: the local translation changes by the parent's inverse.
+  const float det = parent.a * parent.d - parent.b * parent.c;
+  const bool move = (dx != 0.0f || dy != 0.0f) && std::abs(det) > 1e-6f;
+  if (move) {
+    const float lx = (parent.d * dx - parent.c * dy) / det;
+    const float ly = (-parent.b * dx + parent.a * dy) / det;
+    StoreFloat(base, m + 16, ltx + lx);
+    StoreFloat(base, m + 20, lty + ly);
+    frame.tx += dx;
+    frame.ty += dy;
+  }
+  if (g_apt_stack.size() < 8) {
+    g_apt_path[g_apt_stack.size()] = obj;
+  }
+  if (REXCVAR_GET(fs3_debug_log_big_2d) && g_apt_movie == kMovieGoalScreen &&
+      g_apt_stack.size() >= 2 && g_apt_stack.size() <= 6) {
+    static std::set<std::pair<size_t, uint32_t>> seen_nodes;
+    const uint32_t ch = REX_LOAD_U32(obj + 4);
+    if (seen_nodes.emplace(g_apt_stack.size(), ch).second) {
+      REXLOG_INFO("fs3 goal node: depth {} obj {:08X} level {:04X} char {:08X} vt {:08X} local "
+                  "{:.3f} {:.3f} {:.3f} {:.3f} tx {:.1f} ty {:.1f} world tx {:.1f} ty {:.1f} cover {}",
+                  g_apt_stack.size(), obj, uint32_t(REX_LOAD_U32(obj + 0x18)) >> 16, ch,
+                  uint32_t(REX_LOAD_U32(obj)), la, lb, lc, ld, ltx, lty, frame.tx, frame.ty,
+                  frame.cover ? 1 : 0);
+    }
+  }
+  if (REXCVAR_GET(fs3_debug_log_hud_anchor) && frame.anchor_ok && frame.decided && !parent.decided) {
+    REXLOG_INFO("fs3 apt anchor: depth {} obj {:08X} world {:.1f} {:.1f} move {:.1f} {:.1f}",
+                g_apt_depth - 1, obj, frame.tx - dx, frame.ty - dy, move ? dx : 0.0f,
+                move ? dy : 0.0f);
+  }
+  g_apt_stack.push_back(frame);
+  g_apt_cover_now = frame.cover;
+  __imp__sub_8233A638(ctx, base);
+  if (move) {
+    StoreFloat(base, m + 16, ltx);
+    StoreFloat(base, m + 20, lty);
+  }
+}
+REX_HOOK_RAW(sub_82339280) {
+  --g_apt_depth;
+  if (!g_apt_stack.empty()) {
+    g_apt_stack.pop_back();
+  }
+  g_apt_cover_now = !g_apt_stack.empty() && g_apt_stack.back().cover;
+  if (g_apt_stack.size() < 2) {
+    g_apt_layer = 0;
+    g_apt_movie = 0;
+  } else if (g_apt_stack.size() < 3) {
+    g_apt_movie = 0;
+  }
+  __imp__sub_82339280(ctx, base);
+}
+
+// sub_82255058: the screen fade / flash (end of a replay, cuts): one rectangle over the whole
+// stage, drawn with the stage matrix. It covers the whole screen, so the matrix stays as it is.
+namespace {
+thread_local bool g_drawing_screen_fade = false;
+}
+REX_HOOK_RAW(sub_82255058) {
+  g_drawing_screen_fade = true;
+  __imp__sub_82255058(ctx, base);
+  g_drawing_screen_fade = false;
+}
+
+// sub_82506F88: D3D SetVertexShaderConstantF (r3 device, r4 first register, r5 source float4s,
+// r6 count); the device keeps the values at r3 + (r4 + 0x78) * 16, where the draws read them.
+REX_HOOK_RAW(sub_82506F88) {
+  const uint32_t lr = uint32_t(ctx.lr);
+  const uint32_t device = ctx.r3.u32;
+  const uint32_t first = ctx.r4.u32;
+  const uint32_t count = ctx.r6.u32;
+  __imp__sub_82506F88(ctx, base);
+  auto is_stage_matrix = [&]() {
+    if (first != 0 || count < 4) {
+      return false;
+    }
+    const uint32_t src = device + 0x78 * 16;
+    auto f = [&](uint32_t i) {
+      const uint32_t bits = REX_LOAD_U32(src + i * 4);
+      float v;
+      std::memcpy(&v, &bits, 4);
+      return v;
+    };
+    return f(0) > 0.0f && f(5) < 0.0f && f(1) == 0.0f && f(4) == 0.0f && f(12) == -1.0f &&
+           f(13) == 1.0f;
+  };
+  const bool log_new_callers = REXCVAR_GET(fs3_debug_log_big_2d);
+  if (lr == 0x824BBADC && (REXCVAR_GET(fs3_debug_log_ui_constants) > 0 || log_new_callers) &&
+      is_stage_matrix()) {
+    if (REXCVAR_GET(fs3_debug_log_ui_constants) > 0) {
+      REXCVAR_SET(fs3_debug_log_ui_constants, REXCVAR_GET(fs3_debug_log_ui_constants) - 1);
+    }
+    std::string text;
+    const uint32_t src = device + (first + 0x78) * 16;
+    for (uint32_t i = 0; i < std::min(count, 8u) * 4; ++i) {
+      const uint32_t bits = REX_LOAD_U32(src + i * 4);
+      float f;
+      std::memcpy(&f, &bits, 4);
+      text += fmt::format("{}{:.4f}", i % 4 == 0 ? " | " : " ", f);
+    }
+    // Guest back chain: [sp] = caller's sp, saved lr at [caller sp - 8].
+    std::string chain;
+    auto readable = [&](uint32_t address) {
+#if defined(_WIN32)
+      MEMORY_BASIC_INFORMATION info{};
+      return VirtualQuery(base + address, &info, sizeof(info)) == sizeof(info) &&
+             info.State == MEM_COMMIT && (info.Protect & (PAGE_READONLY | PAGE_READWRITE)) &&
+             address + 4 <= uint32_t(uintptr_t(info.BaseAddress) - uintptr_t(base)) +
+                                uint32_t(info.RegionSize);
+#else
+      return false;
+#endif
+    };
+    uint32_t sp = uint32_t(ctx.r1.u32);
+    for (int depth = 0; depth < 12 && readable(sp); ++depth) {
+      sp = REX_LOAD_U32(sp);
+      if (sp < 0x70000000 || sp >= 0x80000000 || !readable(sp - 8)) {
+        break;
+      }
+      chain += fmt::format(" {:08X}", uint32_t(REX_LOAD_U32(sp - 8)));
+    }
+    static std::set<std::string> seen_chains;
+    if (!log_new_callers || seen_chains.insert(chain).second) {
+      REXLOG_INFO("fs3 ui consts: c{} x{} chain{}{}", first, count, chain, text);
+    }
+  }
+  if (lr != 0x824BBADC || count < 4 || !g_aspect_active.load(std::memory_order_relaxed) ||
+      g_drawing_screen_fade) {
+    return;
+  }
+  const uint32_t dst = device + (first + 0x78) * 16;
+  auto load = [&](uint32_t i) {
+    const uint32_t bits = REX_LOAD_U32(dst + i * 4);
+    float f;
+    std::memcpy(&f, &bits, 4);
+    return f;
+  };
+  // Only the stage matrix: x scale alone in c0.x, y scale alone in c1.y, offset (-1, 1).
+  const float sx = load(0), sy = load(5);
+  if (!(sx > 0.0f && sy < 0.0f && load(1) == 0.0f && load(4) == 0.0f && load(12) == -1.0f &&
+        load(13) == 1.0f)) {
+    return;
+  }
+  const float stage_aspect = (2.0f / sx) / (2.0f / -sy);
+  const float screen_aspect =
+      float(REX_LOAD_U32(0x8269E7A4)) / float(std::max(1u, uint32_t(REX_LOAD_U32(0x8269E7A8))));
+  if (screen_aspect > stage_aspect * 1.001f) {
+    const float k = stage_aspect / screen_aspect;  // narrower in x, centred
+    StoreFloat(base, dst + 0, sx * k);
+    StoreFloat(base, dst + 48, -k);
+  } else if (screen_aspect < stage_aspect * 0.999f) {
+    const float k = screen_aspect / stage_aspect;  // shorter in y, centred
+    StoreFloat(base, dst + 20, sy * k);
+    StoreFloat(base, dst + 52, k);
   }
 }
