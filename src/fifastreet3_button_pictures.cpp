@@ -1,0 +1,172 @@
+// fifastreet3 - hands the game its menu archive with the button pictures of the player's
+// controller (the pictures themselves: fifastreet3_button_art.cpp). Nothing is written to disk.
+
+#include <algorithm>
+#include <array>
+#include <cstring>
+#include <map>
+#include <memory>
+#include <mutex>
+#include <string>
+#include <thread>
+
+#include <rex/cvar.h>
+#include <rex/filesystem/entry.h>
+#include <rex/filesystem/file.h>
+#include <rex/filesystem/vfs.h>
+#include <rex/input/sdl/sdl_input_driver.h>
+#include <rex/logging.h>
+
+#include "fifastreet3_button_art.h"
+
+REXCVAR_DEFINE_STRING(button_pictures, "auto", "FIFA Street 3",
+                      "Button pictures in the game: auto (the first connected controller's), xbox "
+                      "(original), playstation, nintendo")
+    .lifecycle(rex::cvar::Lifecycle::kRequiresRestart);
+
+namespace fs3 {
+
+namespace {
+
+constexpr uint32_t kGenericRead = 0x80000000;
+constexpr const char* kArchive = "game:\\data\\fe\\fe.big";
+
+uint32_t ReadBE32(const uint8_t* p) {
+  return (uint32_t(p[0]) << 24) | (uint32_t(p[1]) << 16) | (uint32_t(p[2]) << 8) | p[3];
+}
+
+ButtonArt WantedArt() {
+  std::string kind = REXCVAR_GET(button_pictures);
+  if (kind == "auto") {
+    kind = rex::input::sdl::FirstPadFamily();
+  }
+  if (kind == "playstation") {
+    return ButtonArt::kPlayStation;
+  }
+  if (kind == "nintendo") {
+    return rex::cvar::Query<bool>("hid_nintendo_button_labels") ? ButtonArt::kNintendoLabel
+                                                                : ButtonArt::kNintendoPosition;
+  }
+  return ButtonArt::kXbox;
+}
+
+// One entry of the archive with button pictures.
+struct Movie {
+  std::string name;
+  size_t offset = 0;
+  std::vector<uint8_t> packed;  // the game's own
+  std::mutex mutex;
+  std::map<ButtonArt, std::vector<uint8_t>> patched;  // empty = use the game's own
+  // What this pass over the entry gets; chosen when its start is read, so that one load never
+  // mixes two versions.
+  ButtonArt serving = ButtonArt::kXbox;
+
+  const std::vector<uint8_t>& Patched(ButtonArt art) {  // under the mutex
+    auto it = patched.find(art);
+    if (it == patched.end()) {
+      it = patched.emplace(art, PatchButtonMovie(name, packed, art)).first;
+    }
+    return it->second;
+  }
+};
+
+struct Archive {
+  std::array<Movie, std::size(kButtonArtMovies)> movies;
+
+  void Filter(size_t offset, std::span<uint8_t> data) {
+    for (Movie& movie : movies) {
+      const size_t from = std::max(offset, movie.offset);
+      const size_t to = std::min(offset + data.size(), movie.offset + movie.packed.size());
+      if (from >= to) {
+        continue;
+      }
+      std::lock_guard lock(movie.mutex);
+      if (from == movie.offset) {
+        const ButtonArt art = WantedArt();
+        if (art != movie.serving) {
+          REXLOG_INFO("button pictures: {} read with set {}", movie.name, int(art));
+        }
+        movie.serving = art;
+      }
+      if (movie.serving == ButtonArt::kXbox) {
+        continue;
+      }
+      const auto& patched = movie.Patched(movie.serving);
+      if (!patched.empty()) {
+        std::memcpy(data.data() + (from - offset), patched.data() + (from - movie.offset),
+                    to - from);
+      }
+    }
+  }
+};
+
+}  // namespace
+
+void InstallButtonPictures(rex::filesystem::VirtualFileSystem* vfs) {
+  if (!vfs || REXCVAR_GET(button_pictures) == "xbox") {
+    return;
+  }
+  rex::filesystem::Entry* entry = vfs->ResolvePath(kArchive);
+  rex::filesystem::File* file = nullptr;
+  if (!entry || XFAILED(entry->Open(kGenericRead, &file)) || !file) {
+    return;
+  }
+  auto read = [&](size_t offset, size_t size) {
+    std::vector<uint8_t> data(size);
+    size_t got = 0;
+    if (offset + size > entry->size() ||
+        XFAILED(file->ReadSync(std::span<uint8_t>(data), offset, &got)) || got != size) {
+      data.clear();
+    }
+    return data;
+  };
+  auto archive = std::make_shared<Archive>();
+  size_t found = 0;
+  const std::vector<uint8_t> start = read(0, 16);
+  if (!start.empty() && !std::memcmp(start.data(), "BIG4", 4)) {
+    const uint32_t count = ReadBE32(start.data() + 8);
+    const std::vector<uint8_t> header =
+        read(0, std::min<size_t>(ReadBE32(start.data() + 12), 1 << 20));
+    size_t p = 16;
+    for (uint32_t i = 0; i < count && p + 9 < header.size(); ++i) {
+      const size_t offset = ReadBE32(header.data() + p), size = ReadBE32(header.data() + p + 4);
+      p += 8;
+      const auto* name = reinterpret_cast<const char*>(header.data() + p);
+      const size_t length = strnlen(name, header.size() - p);
+      p += length + 1;
+      for (size_t m = 0; m < std::size(kButtonArtMovies); ++m) {
+        Movie& movie = archive->movies[m];
+        if (std::string_view(name, length) == kButtonArtMovies[m] && movie.packed.empty() &&
+            size < (4u << 20)) {
+          movie.name = std::string(kButtonArtMovies[m]);
+          movie.offset = offset;
+          movie.packed = read(offset, size);
+          found += !movie.packed.empty();
+        }
+      }
+    }
+  }
+  file->Destroy();
+  if (!found) {
+    REXLOG_WARN("button pictures: data/fe/fe.big is not as expected, the game's own stay");
+    return;
+  }
+  entry->SetReadFilter(
+      [archive](size_t offset, std::span<uint8_t> data) { archive->Filter(offset, data); });
+  // Draw and pack this controller's set now, so that the game doesn't wait for it later.
+  std::thread([archive, art = WantedArt()]() {
+    if (art == ButtonArt::kXbox) {
+      return;
+    }
+    for (Movie& movie : archive->movies) {
+      if (!movie.packed.empty()) {
+        std::lock_guard lock(movie.mutex);
+        const bool ok = !movie.Patched(art).empty();
+        REXLOG_INFO("button pictures: {} set {}: {}", movie.name, int(art),
+                    ok ? "ready" : "unchanged");
+      }
+    }
+  }).detach();
+}
+
+}  // namespace fs3

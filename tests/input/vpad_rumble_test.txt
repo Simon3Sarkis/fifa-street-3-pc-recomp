@@ -1,0 +1,20 @@
+# Test vibration (the Controls tab's Test button) through the game's rumble path, with the pretend
+# controller (--hid_virtual_pad=xboxone / dualsense ...): full strength, then 50%, then trigger
+# rumble on. Read the [vpad] lines. No match needed. Use -Save work\saves\fresh_profile.
+0      log boot
++24000 press START 150
++3000  press START 150
++1500  log phase: test 100%
++0     set hid_test_rumble 1
++1500  log phase: test 50%
++0     set hid_rumble_strength 50
++0     set hid_test_rumble 1
++1500  log phase: test triggers
++0     set hid_rumble_strength 100
++0     set hid_trigger_effect rumble
++0     set hid_test_rumble 1
++1500  log phase: test off
++0     set hid_rumble_enabled false
++0     set hid_test_rumble 1
++1500  log phase: done
++0     quit

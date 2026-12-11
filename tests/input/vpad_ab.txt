@@ -1,0 +1,12 @@
+# Nintendo button labels: with a pretend Switch Pro (--hid_virtual_pad=switchpro) the script's A is
+# the bottom button. By position (default) it confirms: PLAY NOW opens team select. By label
+# (--hid_nintendo_button_labels=true) the bottom button is B: the main menu stays.
+# Compare snaps after_a. Use -Save work\saves\fresh_profile.
+0      log boot
++24000 press START 150
++3000  press START 150
++1500  snap main_menu
++0     log phase: main menu
++1000  press A 150
++4000  snap after_a
++500   quit

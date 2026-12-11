@@ -32,8 +32,11 @@ endif()
 # Sources
 set(FS3_SOURCES
     src/main.cpp
+    src/fifastreet3_button_art.cpp
+    src/fifastreet3_button_pictures.cpp
     src/fifastreet3_hooks.cpp
     src/fifastreet3_launcher.cpp
+    src/fifastreet3_shader_prep.cpp
     src/fifastreet3_update.cpp
 )
 
@@ -56,6 +59,8 @@ rexglue_setup_target(fifastreet3 GPU_PLUGINS xenos)
 if(WIN32)
     target_link_libraries(fifastreet3 PRIVATE winhttp bcrypt dbghelp)  # updater; dbghelp: debug watch
 endif()
+# xxHash (header only, inlined) for the shader preparation's checks.
+target_include_directories(fifastreet3 PRIVATE third_party/rexglue-sdk/thirdparty/xxHash)
 # The menus' display face (Anton, SIL OFL 1.1: packaging/fonts/OFL.txt) next to the exe, as in a
 # release.
 add_custom_command(TARGET fifastreet3 POST_BUILD

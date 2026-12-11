@@ -434,6 +434,9 @@ void StoreFloat(uint8_t* base, uint32_t address, float value) {
 }
 }  // namespace
 
+REXCVAR_DEFINE_BOOL(fs3_debug_no_pixel_cap, false, "FIFA Street 3/Debug",
+                    "Testing: no 1920 x 1080 pixel cap on wide render sizes");
+
 REX_HOOK_RAW(sub_82249600) {
   __imp__sub_82249600(ctx, base);
 #if defined(_WIN32)
@@ -469,12 +472,14 @@ REX_HOOK_RAW(sub_82249600) {
   } else if (a < kStageAspect - 0.005) {
     new_height = uint32_t(std::lround(double(base_width) / a / 8.0)) * 8;
   }
-  // No more pixels than the game's own 1920 x 1080: from the 1080p mode, 2560 x 1080 overflows
-  // the game's GPU command buffers (crash on the way into the menus, 2026-12-11), while
-  // 2560 x 720 from the 720p mode is fine. A sharper ultrawide picture comes from the render
-  // scale instead.
+  // No more pixels than the game's own 1920 x 1080. The game carves its two displayed frames out
+  // of a GPU memory area it budgets for 1080p: at 2560 x 1080 the second one gets no memory
+  // (VdSwap with front buffer 0, then garbage GPU packets and a crash on the way into the menus,
+  // 2026-12-11). Growing the game's physical memory pool does not help (the area is a fixed part
+  // of it). A sharper ultrawide picture comes from the render scale instead (720p x 2 = 3408 x 1440
+  // at 21:9).
   constexpr double kMaxPixels = 1920.0 * 1080.0;
-  if (double(new_width) * double(new_height) > kMaxPixels) {
+  if (!REXCVAR_GET(fs3_debug_no_pixel_cap) && double(new_width) * double(new_height) > kMaxPixels) {
     new_height = uint32_t(std::sqrt(kMaxPixels / a) / 8.0) * 8;
     new_width = uint32_t(double(new_height) * a / 8.0) * 8;
   }

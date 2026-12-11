@@ -1,0 +1,22 @@
+# The Graphics tab's Resolution list, opened with the pretend controller (--hid_virtual_pad=xbox360
+# --present_capture_interval_ms=1000). Add --aspect_ratio=21:9 to see the wide sizes.
+# Use -Save work\saves\fresh_profile.
+0      log boot
++24000 press START 150
++3000  press START 150
++1500  set options_menu_tab 1
++0     set options_menu_open true
++2000  press UP 120
++400   press UP 120
++400   press UP 120
++400   press UP 120
++400   press UP 120
++400   press UP 120
++400   press UP 120
++400   press UP 120
++600   press DOWN 120   # resolution
++600   press A 150
++2500  log phase: list open
++0     press B 150
++800   press B 150
++1000  quit

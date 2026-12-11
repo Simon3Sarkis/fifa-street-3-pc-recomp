@@ -1,0 +1,25 @@
+# The Controls tab's Button pictures list, opened with a pretend controller (--hid_virtual_pad=dualsense
+# --present_capture_interval_ms=1000).
+# Use -Save work\saves\fresh_profile.
+0      log boot
++24000 press START 150
++3000  press START 150
++1500  set options_menu_tab 2
++0     set options_menu_open true
++2000  press UP 120
++400   press UP 120
++400   press UP 120
++400   press UP 120
++400   press UP 120
++400   press UP 120
++400   press UP 120
++400   press UP 120
++600   press DOWN 120
++400   press DOWN 120
++400   press DOWN 120
++400   press DOWN 120   # button pictures
++600   press A 150
++2500  log phase: list open
++0     press B 150
++800   press B 150
++1000  quit

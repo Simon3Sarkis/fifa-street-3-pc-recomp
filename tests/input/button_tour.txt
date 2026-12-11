@@ -1,0 +1,32 @@
+# Every screen that shows button pictures: team select, line-ups, match settings, the first help
+# card, the pause menu's CONTROLS HELP pages. Compare Xbox / PlayStation / Nintendo pictures
+# (--button_pictures=...). Use -Save work\saves\fresh_profile.
+0      log boot
++24000 press START 150
++3000  press START 150
++1500  snap t01_main_menu
++1000  press A 150
++4500  snap t02_teams
++1000  press A 150
++4500  snap t03_lineups
++500   press A 150
++4500  snap t04_match_settings
++500   press A 150
++7000  snap t05_help_card
++1500  snap t05b_help_card
++500   press B 150
++1200  snap t06_help_disable
++300   press UP 150
++800   press A 150
++4000  press START 150
++1500  snap t07_pause
++300   press DOWN 120
++600   press A 150
++2000  snap t08_controls_1
++500   press RB 150
++1500  snap t09_controls_2
++500   press RB 150
++1500  snap t10_controls_3
++500   press RB 150
++1500  snap t11_controls_4
++500   quit

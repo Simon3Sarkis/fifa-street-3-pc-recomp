@@ -1,0 +1,24 @@
+# Pretend controller test (--hid_virtual_pad=dualsense etc.): the script presses the virtual pad's
+# buttons, so the options menu and the game get them through SDL like a real controller's.
+# Opens the options menu (Graphics tab), opens the Resolution list, then plays a few seconds.
+# Run with --present_capture_interval_ms=1000 to see the menu. Use -Save work\saves\fresh_profile.
+0      log boot
+0      waitpixel 410 446 231 231 231 24 120000          # title screen (FIFA logo)
++1500  pressuntil START 1500 296 104 230 230 230 24 30000  # until the main menu heading shows
++2000  snap main_menu
++0     log phase: menu
++0     set options_menu_tab 1
++0     set options_menu_open true
++2500  log phase: graphics tab
++0     press DOWN 120
++600   press DOWN 120
++600   press UP 120
++600   press A 150
++2000  log phase: resolution list open
++0     press DOWN 120
++1500  press B 150
++1500  press B 150
++2000  log phase: closed
++0     press A 150   # PLAY NOW
++3000  log phase: done
++500   quit

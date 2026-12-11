@@ -30,24 +30,43 @@ controller; the game is paused while the menu is open. Tabs: LB / RB (or PgUp / 
 Every option's default is the Xbox 360 picture.
 - Display: display, screen mode, refresh rate, vsync, aspect ratio, FPS counter (off / FPS /
   FPS + frame time / detailed).
-- Graphics: game resolution (720p / 1080p, or 960 x 540 / 640 x 360 for weak GPUs), render scale
-  (1x-4x), upscaling filter (bilinear, AMD FSR 1, AMD CAS) with sharpening, texture filtering
+- Graphics: resolution (from 640 x 360 for weak GPUs through 720p as on the console, 1080p, 1440p
+  and 4K up to 8K; the sizes follow the aspect ratio), upscaling filter (bilinear, AMD FSR 1,
+  AMD CAS) with sharpening, texture filtering
   (game default, 2x-16x anisotropic), anti-aliasing (off, FXAA, FXAA extreme), frame rate (60 as
   on the console, or your display's rate, e.g. 120 / 144 / 240; the game keeps its normal speed).
+- Controls: vibration (off, 25-200%, with a Test button), trigger effects (DualSense resistance,
+  or the triggers vibrate with the game: DualSense and Xbox One / Series), light bar colour
+  (DualSense, DualShock 4), button pictures (auto, Xbox, PlayStation, Nintendo), Nintendo buttons
+  (by position as on an Xbox pad, or by label: A confirms), stick deadzone (for drifting sticks),
+  DualSense HD haptics, and the controllers found.
 - Updates: see Updating below.
-In the game each row says NOW (changes at once) or RESTART (game resolution, render scale, vsync,
-aspect ratio and frame rate: the next time the game starts).
+In the game each row says NOW (changes at once) or RESTART (resolution, vsync, aspect ratio, frame
+rate, button pictures and HD haptics: the next time the game starts).
 Left / right change a value, A opens its list. The mouse pointer shows only in the menus.
 
 Aspect ratio: 16:9 (original), Auto (your display), 16:10, 21:9 or 32:9. Wider shapes show more
 of the pitch. In a match the score bar, clock and replay box sit at the screen edges; the menus
 stay 16:9 in the middle.
 
-Weak GPUs (integrated graphics): game resolution 960 x 540 or 640 x 360 draws fewer pixels and
-scales the picture up.
+Resolution: everything is drawn at the size picked, the HUD and menus too, so 1440p and 4K are
+sharp all over (the game's 720p or 1080p mode drawn 2x-4x larger). Weak GPUs (integrated
+graphics): 960 x 540 or 640 x 360 draws fewer pixels and scales the picture up.
+
+Controllers: Xbox, PlayStation (DualSense, DualShock 4), Switch Pro / Joy-Con and most others
+work directly (SDL), also without Steam. The game shows the buttons of the
+first controller connected when it starts: Xbox, PlayStation or Switch (Options > Controls >
+Button pictures picks one).
+DualSense HD haptics (Windows): put renhdrum.dll from RenHDrum 0.7.2
+(https://github.com/trzz1214/RenHDrum/releases/tag/v0.7.2) next to fifastreet3.exe and turn Steam
+Input off for this game; the rumble then plays on the DualSense's voice coils (a low thump on the
+left, a fast buzz on the right). Without the file, standard rumble.
 
 Steam Deck: keep render scale at 1x. Measured on the Deck: 60 FPS with 99.9% of frames on time at a
 15 W TDP (a short hitch about 3 times a match in the heaviest scenes); 99.6% at 10 W.
+
+Shaders: at start the game prepares its shaders from your game files (well under a second), so
+even the first match doesn't stutter while they are built. They are kept in userdata\cache.
 
 Your settings are in fifastreet3.user.toml, your saves in userdata\, logs in logs\. Unpacking a
 new version over this folder keeps all three.
@@ -63,11 +82,12 @@ logs are kept. By hand: unzip the new version over this folder.
 
 Known issues
 ------------
-- Short stutters the first time each scene appears, while its shaders are built for your GPU. They
-  are kept (userdata\cache) and don't come back.
 - At 60 Hz, 120 Hz, 180 Hz or 240 Hz every frame stays on screen equally long (smooth 60). Other
-  rates (144 Hz, 165 Hz) can't divide 60 evenly: there exclusive fullscreen at 60 or 120 Hz is
-  smoother.
+  rates (144 Hz, 165 Hz) can't divide 60 evenly: there set the frame rate to your display's rate,
+  or use exclusive fullscreen at 60 or 120 Hz.
+- At 32:9 the edge of the stadium model can show at the far side when the camera is near a corner.
+- In wide shapes the game's 1080p mode is capped at 1920 x 1080 worth of pixels (21:9: 2192 x 928);
+  the larger sizes in the Resolution list (e.g. 3408 x 1440 at 21:9) are sharper.
 
 Source and reports: https://github.com/Simon3Sarkis/fifa-street-3-pc-recomp
 Licences: licenses\ (this port is GPL-3.0; the ReXGlue SDK is BSD-3-Clause).

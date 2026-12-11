@@ -1,0 +1,115 @@
+# Controls tab + rumble paths with the pretend controller: run with --hid_virtual_pad=dualsense
+# (or xboxone, switchpro, dualshock4) --hid_log_rumble=true --present_capture_interval_ms=1000.
+# Read the [vpad] lines: light bar, trigger effects, rumble as the controller gets them.
+# Use -Save work\saves\fresh_profile.
+0      log boot
++24000 press START 150
++3000  press START 150
++1500  snap main_menu
++0     log phase: main menu
++0     set hid_trigger_effect rumble
++0     set hid_light_bar FF1010
++0     set options_menu_tab 2
++0     set options_menu_open true
++2500  log phase: controls tab
++0     press UP 120     # up to the tab bar, whatever row has focus
++400   press UP 120
++400   press UP 120
++400   press UP 120
++400   press UP 120
++400   press UP 120
++400   press UP 120
++400   press UP 120
++600   press DOWN 120   # vibration
++600   press DOWN 120   # trigger effects
++600   press DOWN 120   # light bar
++600   press A 150      # open the list (on Red)
++1200  press DOWN 120   # Blue
++600   press A 150
++1500  log phase: light bar picked
++0     press B 150
++1500  log phase: menu closed
++1000  press A 150   # PLAY NOW
++6000  press A 150   # select teams
++5000  press A 150   # line-ups
++5000  press A 150   # match settings: start
++7000  press B 150   # help cards off: B, UP (DISABLE), A
++1200  press UP 150
++800   press A 150
++1500  log phase: match
++0     snap hud_0
++0     stick L 0.8 0.2 3000
++800   trigger R 1.0 1500
++1500  press B 400   # shoot
++1200  press A 150   # pass
++1200  press X 150
++800   stick L -0.6 -0.4 1500
++1500  press Y 150
++0     stick L 0.8 0.2 3000
++800   trigger R 1.0 1500
++1500  press B 400   # shoot
++1200  press A 150   # pass
++1200  press X 150
++800   stick L -0.6 -0.4 1500
++1500  press Y 150
++0     stick L 0.8 0.2 3000
++800   trigger R 1.0 1500
++1500  press B 400   # shoot
++1200  press A 150   # pass
++1200  press X 150
++800   stick L -0.6 -0.4 1500
++1500  press Y 150
++0     stick L 0.8 0.2 3000
++800   trigger R 1.0 1500
++1500  press B 400   # shoot
++1200  press A 150   # pass
++1200  press X 150
++800   stick L -0.6 -0.4 1500
++1500  press Y 150
++0     snap hud_1
++0     stick L 0.8 0.2 3000
++800   trigger R 1.0 1500
++1500  press B 400   # shoot
++1200  press A 150   # pass
++1200  press X 150
++800   stick L -0.6 -0.4 1500
++1500  press Y 150
++0     stick L 0.8 0.2 3000
++800   trigger R 1.0 1500
++1500  press B 400   # shoot
++1200  press A 150   # pass
++1200  press X 150
++800   stick L -0.6 -0.4 1500
++1500  press Y 150
++0     stick L 0.8 0.2 3000
++800   trigger R 1.0 1500
++1500  press B 400   # shoot
++1200  press A 150   # pass
++1200  press X 150
++800   stick L -0.6 -0.4 1500
++1500  press Y 150
++0     stick L 0.8 0.2 3000
++800   trigger R 1.0 1500
++1500  press B 400   # shoot
++1200  press A 150   # pass
++1200  press X 150
++800   stick L -0.6 -0.4 1500
++1500  press Y 150
++0     stick L 0.8 0.2 3000
++800   trigger R 1.0 1500
++1500  press B 400   # shoot
++1200  press A 150   # pass
++1200  press X 150
++800   stick L -0.6 -0.4 1500
++1500  press Y 150
++0     stick L 0.8 0.2 3000
++800   trigger R 1.0 1500
++1500  press B 400   # shoot
++1200  press A 150   # pass
++1200  press X 150
++800   stick L -0.6 -0.4 1500
++1500  press Y 150
++500   snap hud_2
++500   press START 150
++1500  snap pause
++500   quit

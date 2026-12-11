@@ -37,10 +37,14 @@ pauses while the menu is open; tabs switch with **LB / RB** (or PgUp / PgDn). Ev
 is the Xbox 360 picture.
 - **Display:** display, screen mode (windowed / borderless / exclusive), refresh rate, vsync,
   aspect ratio (16:9, auto, 16:10, 21:9, 32:9), FPS counter.
-- **Graphics:** game resolution (720p / 1080p, or 960 x 540 / 640 x 360 for weak GPUs), render
-  scale (1x-4x), upscaling filter (bilinear, AMD FSR 1, AMD CAS) with sharpening, texture filtering
+- **Graphics:** resolution (640 x 360 for weak GPUs, 720p as on the console, 1080p, 1440p, 4K up to
+  8K, sized for the aspect ratio), upscaling filter (bilinear, AMD FSR 1, AMD CAS) with sharpening, texture filtering
   (up to 16x anisotropic), anti-aliasing (FXAA), frame rate (60 as on the console, or up to your
   display's rate).
+- **Controls:** vibration strength with a Test button, trigger effects (DualSense resistance, or
+  triggers that vibrate with the game on DualSense and Xbox One / Series pads), light bar colour,
+  button pictures (auto, Xbox, PlayStation, Nintendo), Nintendo button layout (by position or by
+  label), stick deadzone, DualSense HD haptics.
 - **Updates:** see Updating below.
 
 Left / right change a value, A opens its list. The mouse pointer shows only in the menus.
@@ -51,7 +55,17 @@ clock and replay box sit at the screen edges; the menus stay 16:9 in the middle.
 **Frame rate:** 60 by default, as on the console. 120, 144, 240 or your display's rate run the game
 at its normal speed with more frames; the PC has to keep up.
 
-**Weak GPUs:** game resolution 960 x 540 or 640 x 360 draws fewer pixels. On a small integrated GPU
+**Resolution:** the HUD and menus are drawn at the size picked too, so 1440p and 4K are sharp
+all over.
+
+**Controllers:** Xbox, DualSense, DualShock 4, Switch Pro / Joy-Con and most others work directly
+(SDL), Steam not needed. The game shows the buttons of your
+controller (Xbox, PlayStation or Switch; Options > Controls > Button pictures). **DualSense HD
+haptics** (Windows): put `renhdrum.dll` from [RenHDrum 0.7.2](https://github.com/trzz1214/RenHDrum/releases/tag/v0.7.2)
+next to `fifastreet3.exe` and turn Steam Input off for the game: the rumble plays on the voice
+coils.
+
+**Weak GPUs:** 960 x 540 or 640 x 360 draws fewer pixels. On a small integrated GPU
 a match went from 19 FPS at 720p to 29 at 540p and 57 at 360p.
 
 **Steam Deck:** the native Linux build runs at 60 FPS at 720p, with 99.9% of frames on time at a 15 W

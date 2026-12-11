@@ -98,6 +98,13 @@ audio_device_sample_frames = 256
 # GPU: automatic (the Deck has one). On a PC with two GPUs, `vulkan_device = N` picks one; the log
 # lists them under "Available Vulkan physical devices".
 
+# Shaders: build a new one on the GPU thread when a draw first needs it. Building in the background
+# held the whole frame back until it was done (22 held frames in the first minute of a new player's
+# session on the RTX 4090, 20 on the 2-CU iGPU); on the spot it fits in the GPU thread's idle time
+# (0 held, no extra late frames; 2026-12-11). The game's own shaders are also prepared from its files
+# at start (fs3_prepare_shaders), so this is mostly for the few the game makes while it runs.
+async_shader_compilation = false
+
 # Every 2 s: "[frame stats] N fps, avg, worst, >33ms, frontbuffer WxH" in the log.
 log_frame_stats = true
 
@@ -111,3 +118,9 @@ draw_resolution_scale_y = 1
 fullscreen = true
 log_level = 'info'
 show_fps_counter = false
+
+# Controllers through SDL on Windows too (the SDK's Windows default is XInput, which sees only Xbox
+# pads: a DualSense, DualShock 4 or Switch Pro controller worked only through Steam Input or
+# DS4Windows). SDL reads those and Xbox pads, and gives the DualSense light bar, trigger effects and
+# the Nintendo button-label option. Linux always used SDL.
+input_backend = "sdl"

@@ -653,6 +653,80 @@ audio check by ear, saves reloaded, 2-player.
     the published 0.0.2. Menu: one row highlight (focus or hover, by the input in use), left / right
     change values, placeholder tabs removed. The pointer is hidden in game, shown in the menus.
 
+27. **2026-12-11, first-start shaders, known issues re-checked.** A new player's empty shader cache
+    built every shader and pipeline the first time a scene drew it. With `async_shader_compilation`
+    (on by default) a draw with an unbuilt pipeline used a placeholder and the whole frame was held
+    back (`vulkan_async_skip_incomplete_frames`), even when the build took 2-5 ms: 22 held frames in
+    the first minute (wide_timed, RTX 4090, driver cache off with `__GL_SHADER_DISK_CACHE=0`), 20 on
+    the 2-CU iGPU, plus 53/66/51 ms frames at team select, match start and the first help card
+    (33 ms with a warm cache). Built on the spot instead (`async_shader_compilation = false`): 0 held,
+    no extra late frames. Then `src/fifastreet3_shader_prep.cpp` fills the cache before the first
+    frame (OnPreLaunchModule): `tools/make_shader_prep.py` matches the test caches' shaders to the
+    game's `data/shaders/shaders.big` and `data/lynx/lynxshaders.big` (RefPack entries, .vso/.pso);
+    pixel shaders are byte-identical, vertex shaders differ only in vertex fetch words the game sets
+    from each model's layout, so the .inc ships those words, the hashes and the pipeline descriptions
+    (no microcode). At start the game rebuilds 119 of 124 shaders from the player's files (XXH3
+    checked) and 175 of 207 pipelines (fbo; fsi 81 of 96): 13 ms + 145 ms building. First session:
+    0 held frames, frame times as a warm run. The other 5 shaders are made by the game while it runs
+    (not in any file); their ~19 pipelines build on the spot. Regenerate the .inc after big test
+    sessions: `python tools/make_shader_prep.py game work`.
+    2560 x 1080 from the 1080p mode: the game carves its two displayed frames from a GPU area it
+    budgets for 1080p; the second gets no memory (VdSwap front buffer 0, garbage packets, crash).
+    Growing its physical pool (0xE3028C8 bytes) by 16-64 MB did not help: the area is fixed inside it.
+    The 1920 x 1080-pixel cap stays; 720p x render scale 2 gives 3408 x 1440 at 21:9.
+    Soak bursts (PARITY Stability) were outside the game: a driver stall in vkQueueSubmit and a
+    swapchain made outdated by Windows. 32:9: the stadium model's edge shows in ~1 frame in 24 when
+    the camera is near a corner (the console never showed that far); not changed.
+
+28. **2026-12-11, resolution list, controllers, Controls tab (Odyssey's methods).** The menu's
+    "game resolution" + "render scale" pair read as "capped at 1080p"; it is one Resolution list
+    now (720p / 1080p mode x 1-4, sized for the aspect ratio as the aspect hook computes it, 21:9 =
+    64:27, duplicates merged, the size in use kept). At 1080p x 2 (4K) the HUD is drawn at 4K
+    (rumble_4k_a hud_1: sharp bar outlines and text), so no separate HUD layer is needed.
+    Windows read pads through XInput (SDK default): DualSense / DS4 / Switch Pro only via Steam
+    Input or DS4Windows. `input_backend = "sdl"` now, as Linux. The game calls XamInputSetState
+    only when the value changes (a hit: 0xFFFF decaying x0.885 per frame to 0, both motors equal,
+    ~0.4 s); the SDK pulsed each value 100 ms, so a held value died: it is renewed from
+    GetDeviceState now (stops when the game stops polling). New SDK settings (Controls tab):
+    hid_rumble_strength, hid_trigger_effect (DualSense effect report: 0x01 resistance, 0x06
+    vibration with the rumble; Xbox One impulse triggers at half), hid_light_bar, hid_nintendo_
+    button_labels (swap A/B X/Y when the bottom button's label is B; the menu follows), hid_stick_
+    deadzone, hid_test_rumble (command; Test button), hid_dualsense_hd_haptics (RenHDrum 0.7.2
+    bridge from Super Odyssey PC Recomp, MIT, optional renhdrum.dll; SDL is static here, so
+    `RH_SDL_STATIC` hands it SDL's functions by name). The menu's confirm glyph follows the pad
+    (cross on PlayStation, B / A on Nintendo by setting).
+    Test method (as Odyssey's in-process virtual pads): `--hid_virtual_pad=xbox360 | xboxone |
+    dualsense | dualshock4 | switchpro` attaches an SDL virtual gamepad of that kind; the input
+    script's user 0 presses it on its own 4 ms clock (so scripts go on while the options menu holds
+    the game), and it logs `[vpad]` rumble / trigger rumble / light bar / effect bytes. Scripts:
+    tests/input/vpad_menu, vpad_controls (Controls tab + match), vpad_rumble_test (100% / 50% /
+    triggers / off), vpad_ab (Switch Pro by position vs by label: team select vs main menu),
+    vpad_haptics (`--hid_haptics_test_virtual=true`: bridge loads, no DLL -> standard rumble),
+    vpad_resolution. `--hid_log_rumble=true` logs the game's own requests (`[rumble]`). Not
+    testable here: real pads (no controller on this PC), HD haptics with the DLL (download needs
+    the owner's OK).
+
+29. **2026-12-11, button pictures (PlayStation / Nintendo).** The game's prompts are 52 small ARGB
+    images in `data/fe/icons.big` (an entry of fe.big: RefPack > BIGF > "\x07WxH" + DDS; grey 102 /
+    light 230, a plain and a lit version each), the gamebreaker prompt in overlay_1.big (DXT5; EA's
+    PlayStation R1 sits next to the RB) and the team select pad in stdController.big (EA's
+    PlayStation pad next to the Xbox one). `src/fifastreet3_button_art.cpp` unpacks them from the
+    player's data, clears the letters, draws symbols as strokes (no game art in the repo) and packs
+    them again; `fifastreet3_button_pictures.cpp` hands the result to the game while it reads the
+    file (SDK: `Entry::SetReadFilter`, folder or disc image, nothing written to disk). Cvar
+    `button_pictures` = auto (first controller) / xbox / playstation / nintendo; the Nintendo
+    letters follow hid_nintendo_button_labels.
+    Trap: the repacked entry must fill its old size to the byte. The game's unpacker stops at the
+    end of the output; bytes left behind it crash the menus (call to 0, lr 0x82339A24). The packer
+    is better than EA's (icons 107.6 of 112.3 KB) and wastes the rest by writing matches as longer
+    commands.
+    EA's menu scripts also have a platform switch (gPlatform XENON / PS3, gAdvanceIsCross): not
+    used, it changes more than pictures. The online-only menus (stdHelpPopup, A, B, LBRB...) keep
+    their art: the servers are gone.
+    Tests: tests/button_art_test.cpp (round trip, exact size), tests/input/button_tour.txt with
+    each `--hid_virtual_pad` (folder and disc image), vpad_buttons (the menu row). Not seen in
+    play yet: the gamebreaker prompt (it never showed in a 6.7 min match with the meter full).
+
 ## Test loop
 
 - `tools/iterate.ps1 [-RunSeconds N] [-SkipCodegen] [-SkipBuild]`: codegen, build, copy DLLs + config,
@@ -678,6 +752,9 @@ audio check by ear, saves reloaded, 2-player.
 - **Presented frames** (after the upscaling filter, with menus and overlays): add
   `-GameArgs @('--present_capture_interval_ms=2000')`; `present_<ms>.bmp` land in the run's snap
   folder. Works when screen copies fail (locked screen: "CopyFromScreen ... handle is invalid").
+- Pretend controller: `-GameArgs @('--hid_virtual_pad=dualsense')` (or xbox360, xboxone,
+  dualshock4, switchpro): scripts press it like a real pad (menus too), `[vpad]` lines show what it
+  is sent. Commands work with `set` (e.g. `set hid_test_rumble 1`).
 - In-game menu in scripts: `set options_menu_open true`, `set options_menu_tab N`,
   `set launcher_autoplay_ms N` (closes it after N ms).
 

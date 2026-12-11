@@ -21,6 +21,8 @@
 #include <rex/ui/windowed_app_context.h>
 
 #include "fifastreet3_launcher.h"
+#include "fifastreet3_button_art.h"
+#include "fifastreet3_shader_prep.h"
 #include "fifastreet3_update.h"
 
 REXCVAR_DECLARE(bool, launcher);
@@ -139,6 +141,12 @@ class FifaStreet3App : public rex::ReXApp {
                           [this] { ToggleOptions(); });
     rex::ui::RegisterBind("bind_options_menu_escape", "Escape", "Open or close the options menu",
                           [this] { ToggleOptions(); });
+  }
+
+  // Before the shader cache loads: add the game's shaders from its files (no first-use stutter).
+  void OnPreLaunchModule() override {
+    fs3::PrepareShaders(runtime()->file_system(), runtime()->cache_root());
+    fs3::InstallButtonPictures(runtime()->file_system());
   }
 
   void OnPostSetup() override {
