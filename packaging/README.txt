@@ -1,4 +1,4 @@
-FIFA Street 3 - PC port, version 0.0.4 (pre-release, barebone port)
+FIFA Street 3 - PC port, version 0.0.5 (pre-release, barebone port)
 =====================================================================
 
 A native PC and Steam Deck port of the Xbox 360 FIFA Street 3, made by static recompilation
@@ -28,15 +28,23 @@ Options
 Before the game: the launcher screen. In the game: F1, Esc, or Start + Back together on the
 controller; the game is paused while the menu is open. Tabs: LB / RB (or PgUp / PgDn).
 Every option's default is the Xbox 360 picture.
-- Display: display, screen mode, refresh rate, vsync, FPS counter (off / FPS / FPS + frame time /
-  detailed).
-- Graphics: game resolution (720p / 1080p), render scale (1x-4x), upscaling filter (bilinear,
-  AMD FSR 1, AMD CAS) with sharpening, texture filtering (game default, 2x-16x anisotropic),
-  anti-aliasing (off, FXAA, FXAA extreme). The frame rate stays at 60, as on the console.
-In the game each row says NOW (changes at once) or RESTART (game resolution, render scale and
-vsync: the next time the game starts).
+- Display: display, screen mode, refresh rate, vsync, aspect ratio, FPS counter (off / FPS /
+  FPS + frame time / detailed).
+- Graphics: game resolution (720p / 1080p, or 960 x 540 / 640 x 360 for weak GPUs), render scale
+  (1x-4x), upscaling filter (bilinear, AMD FSR 1, AMD CAS) with sharpening, texture filtering
+  (game default, 2x-16x anisotropic), anti-aliasing (off, FXAA, FXAA extreme), frame rate (60 as
+  on the console, or your display's rate, e.g. 120 / 144 / 240; the game keeps its normal speed).
 - Updates: see Updating below.
+In the game each row says NOW (changes at once) or RESTART (game resolution, render scale, vsync,
+aspect ratio and frame rate: the next time the game starts).
 Left / right change a value, A opens its list. The mouse pointer shows only in the menus.
+
+Aspect ratio: 16:9 (original), Auto (your display), 16:10, 21:9 or 32:9. Wider shapes show more
+of the pitch. In a match the score bar, clock and replay box sit at the screen edges; the menus
+stay 16:9 in the middle.
+
+Weak GPUs (integrated graphics): game resolution 960 x 540 or 640 x 360 draws fewer pixels and
+scales the picture up.
 
 Steam Deck: keep render scale at 1x. Measured on the Deck: 60 FPS with 99.9% of frames on time at a
 15 W TDP (a short hitch about 3 times a match in the heaviest scenes); 99.6% at 10 W.

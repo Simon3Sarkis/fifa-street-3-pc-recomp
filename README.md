@@ -13,7 +13,7 @@ requests come later**, once the port plays 1:1.
 **No game files are in this repository or its releases.** You need your own copy of the game; everything
 derived from it (`game/`, `generated/`, `work/`, `out/`) stays local.
 
-## Playing (release 0.0.4)
+## Playing (release 0.0.5)
 
 1. Download the [latest release](https://github.com/Simon3Sarkis/fifa-street-3-pc-recomp/releases):
    `windows-x64.zip` for Windows, `linux-x86_64.tar.gz` for Linux and the Steam Deck. Unpack it anywhere.
@@ -35,16 +35,24 @@ the launcher backs up (saves only).
 **Options** in the game: **F1**, **Esc**, or **Start + Back** together on the controller. The game
 pauses while the menu is open; tabs switch with **LB / RB** (or PgUp / PgDn). Every option's default
 is the Xbox 360 picture.
-- **Display:** display, screen mode (windowed / borderless / exclusive), refresh rate, vsync, FPS
-  counter.
-- **Graphics:** game resolution (720p / 1080p), render scale (1x-4x), upscaling filter (bilinear,
-  AMD FSR 1, AMD CAS) with sharpening, texture filtering (up to 16x anisotropic), anti-aliasing
-  (FXAA).
+- **Display:** display, screen mode (windowed / borderless / exclusive), refresh rate, vsync,
+  aspect ratio (16:9, auto, 16:10, 21:9, 32:9), FPS counter.
+- **Graphics:** game resolution (720p / 1080p, or 960 x 540 / 640 x 360 for weak GPUs), render
+  scale (1x-4x), upscaling filter (bilinear, AMD FSR 1, AMD CAS) with sharpening, texture filtering
+  (up to 16x anisotropic), anti-aliasing (FXAA), frame rate (60 as on the console, or up to your
+  display's rate).
 - **Updates:** see Updating below.
 
 Left / right change a value, A opens its list. The mouse pointer shows only in the menus.
 
-The frame rate stays at 60, as on the console.
+**Wide screens:** with 16:10, 21:9 or 32:9 you see more of the pitch. In a match the score bar,
+clock and replay box sit at the screen edges; the menus stay 16:9 in the middle.
+
+**Frame rate:** 60 by default, as on the console. 120, 144, 240 or your display's rate run the game
+at its normal speed with more frames; the PC has to keep up.
+
+**Weak GPUs:** game resolution 960 x 540 or 640 x 360 draws fewer pixels. On a small integrated GPU
+a match went from 19 FPS at 720p to 29 at 540p and 57 at 360p.
 
 **Steam Deck:** the native Linux build runs at 60 FPS at 720p, with 99.9% of frames on time at a 15 W
 TDP (a short hitch about 3 times a match in the heaviest scenes) and 99.6% at 10 W. Keep render scale at 1x. Measurements: [docs/STEAM_DECK.md in the SDK](https://github.com/Simon3Sarkis/fifa-street-3-rexglue-sdk/blob/fifastreet3/docs/STEAM_DECK.md).
@@ -101,7 +109,7 @@ settings, each with what it fixes and how it was measured.
 ```bash
 # In WSL, in the Linux build tree (sources synced from this checkout): build and package the release
 cmake --build out/build/linux-amd64-relwithdebinfo
-bash tools/make_release_linux.sh 0.0.4      # dist/fifastreet3-0.0.4-linux-x86_64.tar.gz
+bash tools/make_release_linux.sh 0.0.5      # dist/fifastreet3-0.0.5-linux-x86_64.tar.gz
 ```
 ```bash
 # From Git Bash on the PC: run a test script on the Deck over SSH (DECK=deck@<host> or tools/deck/deck.local)
