@@ -786,6 +786,57 @@ audio check by ear, saves reloaded, 2-player.
       The pause menu's GAME SETTINGS opened, paged and left 4 times without a crash after
       Renumber (it crashed nearly every time before). `pc_settings_entry = false` gives the
       console's menus. The game's own GAME SETTINGS keeps its music / effects / speech levels.
+31. **2026-12-12, smooth motion at any frame rate (issue 10: "capped at 60 it shows 47 and feels
+    like 30").** Four separate causes, each measured with `fs3_debug_motion_trace=<file>` (R lines:
+    the render clock, once per drawn frame; S: swaps; T: main ticks).
+    - **How the game keeps time.** One thread simulates in fixed steps of 59.94/s (0x82663038),
+      another draws between two of them. The render clock sub_8229BDF0 (object in r3: +8 position
+      as u32 step + float part, +0 the position expected next frame, which tells the simulation
+      when to step, +16 measured seconds) moves once per drawn frame.
+    - **1. Late frames waited a whole vblank.** D3D's swap interrupt (sub_8250A518, r3 = page |
+      interval << 8 | "present immediate threshold" %) has a setting for how late a frame may
+      still be flipped at once; the game leaves it at 0. A frame 0.1 ms late doubled its time:
+      144 came out as 14 / 7 / 7 ms. `fs3_present_late_frames` passes 100.
+    - **2. Motion followed CPU jitter.** The clock added the CPU time between two calls (the
+      stopwatch read at 0x8229BE24 through sub_8247F238), which varies by ms while frames are
+      shown evenly. `fs3_even_motion` (FrameClock): one exact period per frame while the average
+      is within 4% of it, else a 24-frame average; the difference is worked off at 5% a frame
+      (3% of a step at most), at once after a hitch of 1.5 steps. No time is lost or gained: game
+      speed 100.2% before and after (the guest timebase is 50 MHz, the console's 49.875).
+      `smooth_frame_pacing` (Frame pacing) switches 1 and 2 together.
+    - **3. Windows: short sleeps of 16 ms.** The 0.5 ms timer request made at start gets cancelled
+      by something in the process (SDL's timer hint is the suspect, not proven). On the AMD iGPU
+      a 1 ms sleep then took 16 ms and every wait in the game became a multiple of that; on the
+      RTX 4090 it stayed at 2 ms. SDK `keep_timer_resolution`: the vblank thread renews it every
+      second and logs "[timer] a 1 ms sleep takes up to X ms".
+    - **4. 60 FPS doesn't divide 144 Hz.** Frames alternate 2 and 3 refreshes whatever the game
+      does. The frame rate list now has the display's whole fractions (72 at 144 Hz) and Match
+      display (`frame_rate_match_display`, resolved at start). `present_variable_refresh`
+      (Display type) is for G-Sync / FreeSync: borderless re-presented the picture every refresh
+      for the UI, which pins a VRR display at its top rate; now each guest frame is presented once.
+      Not seen on a VRR screen, only counted: 600 of 600 frames presented once at 60 and 100.
+    - **Shaders were not the cause.** All 175 pipelines build in 0.15 s from nothing on the PC
+      (10 ms from the new `cache/shaders/4541083B.<fbo|fsi>.vkpc`, the driver's compiled pipelines,
+      `vulkan_pipeline_cache_file`). Asked for anyway: `--build_shaders=true` (no window, builds,
+      exit code 0), which the launcher's Build now runs as a second process (stdio must be set to
+      null: a program started from the desktop has no handles to inherit and SDL_CreateProcess
+      fails). Background building (`async_shader_compilation`) used to wait for the queue at
+      each submission's end; `vulkan_async_in_background` doesn't, and leaves the draw out until
+      its pipeline is ready. Cold test (fs3_prepare_shaders=false, no caches): both modes held 60.
+    - **Results** (perf_match.txt, ~60 s of play; motion = how much the game's movement per frame
+      changes from one frame to the next):
+      | run | before | after |
+      |---|---|---|
+      | iGPU 640x360, 60 | 35.3 FPS, worst 62 ms, motion 53% | 58.6 FPS, worst 22 ms, 0.7% |
+      | iGPU 720p, 60 (GPU-bound) | 32.1 FPS, motion 53% | 32.0 FPS, 1.7% |
+      | RTX 4090, 60 | 60.0 FPS, motion 7.2% | 60.0 FPS, 0.8% |
+      | RTX 4090, 120 | 99.6 FPS | 120.0 FPS, 1.3% |
+      | RTX 4090, 144 | 109 FPS, motion 44% | 137-142 FPS, 0.9-2.4% |
+      | RTX 4090, 72 on 144 Hz | not offered | 71.9 FPS, 1.1%, 597 of 600 frames on 2 refreshes |
+    - 21:9 (short match): 60 FPS with motion 1.8%; 144 asked, 123 FPS, 1.4%.
+    - At 144 in busy scenes the GPU command thread has no idle time left (130-143 FPS): that is
+      load, not pacing. Measure with tests/input/perf_match.txt; one run in six read 121 for no
+      reason found, so repeat before believing a drop.
 
 ## Test loop
 

@@ -77,9 +77,6 @@ wait_reg_mem_spin_wine_us = 50000
 # (99.7% -> 99.9% of frames on time). No effect on Windows.
 gpu_command_thread_cpu = 0
 
-# Options menu in the game: F1, Esc, or Start + Back together on the controller.
-menu_chord = 'back+start'
-
 # UI ticks from a high-resolution timer at the display rate: Proton emulates WaitForVBlank by polling,
 # which kept the UI thread at ~40% of a core on the Deck (now ~5%; paused-scene benchmark 59.6 +- 0.6).
 dxgi_ui_tick_timer = true
@@ -104,6 +101,10 @@ audio_device_sample_frames = 256
 # (0 held, no extra late frames; 2026-12-11). The game's own shaders are also prepared from its files
 # at start (fs3_prepare_shaders), so this is mostly for the few the game makes while it runs.
 async_shader_compilation = false
+# When the player does turn background building on (New shaders, Performance page): truly in the
+# background. The SDK's default also builds what is queued on the GPU thread at the end of every
+# submission and holds incomplete frames back, which hitched more than building on the spot.
+vulkan_async_in_background = true
 
 # Every 2 s: "[frame stats] N fps, avg, worst, >33ms, frontbuffer WxH" in the log.
 log_frame_stats = true

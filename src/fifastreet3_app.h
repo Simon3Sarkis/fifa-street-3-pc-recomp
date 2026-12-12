@@ -97,7 +97,7 @@ class FifaStreet3App : public rex::ReXApp {
     }
     rex::ui::LauncherDialog::Options options;
     options.title = "FIFA Street 3";
-    options.subtitle = "PC port  |  0.1.1";
+    options.subtitle = "PC port  |  0.1.2";
     options.game_path = defaults.game_data_root;
     options.settings_path = fs3::UserSettingsPath();
     options.display_font_path = rex::filesystem::GetExecutableFolder() / "fonts" / "Anton-Regular.ttf";
@@ -111,6 +111,14 @@ class FifaStreet3App : public rex::ReXApp {
       options.update_check_cvar = "update_check";
     }
     fs3::StartUpdateCheck();
+    // "Build shaders now": this program again, without a window, on the same folders.
+    options.build_shaders_args = [defaults](const std::filesystem::path& game) {
+      return std::vector<std::string>{
+          "--build_shaders=true", "--launcher=false",
+          "--game_data_root=" + rex::path_to_utf8(game),
+          "--user_data_root=" + rex::path_to_utf8(defaults.user_data_root),
+          "--cache_root=" + rex::path_to_utf8(defaults.cache_root)};
+    };
     auto play = [this, defaults, resume](const std::filesystem::path& game) {
       rex::PathConfig paths = defaults;
       paths.game_data_root = game;
@@ -139,6 +147,9 @@ class FifaStreet3App : public rex::ReXApp {
   }
 
   void OnPostSetup() override {
+    if (!window()) {
+      return;  // build_shaders
+    }
     // No mouse pointer over the game (it is played with a controller or the keyboard).
     SetPointerVisible(false);
     // PC SETTINGS, in the game's own menus: the settings the launcher has, used on the UI thread.

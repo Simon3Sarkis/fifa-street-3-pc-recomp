@@ -23,15 +23,24 @@
 +300   trigger R 255 150
 +1500  snap s05_graphics
 +300   trigger R 255 150
++1500  snap s05b_performance
++300   press RIGHT 120
++600   snap s05c_frame_rate
++300   press DOWN 120
++300   press DOWN 120
++300   press RIGHT 120
++600   snap s05d_variable
++300   trigger R 255 150
 +1500  snap s06_audio
 +300   trigger R 255 150
 +1500  snap s07_controller
 +300   trigger R 255 150
 +1500  snap s08_updates
 +300   trigger L 255 150
-+1000  trigger L 255 150
-+1000  trigger L 255 150
-+1000  trigger L 255 150
++900   trigger L 255 150
++900   trigger L 255 150
++900   trigger L 255 150
++900   trigger L 255 150
 +1500  snap s09_display_again
 +300   press Y 150
 +1000  snap s10_defaults_ask

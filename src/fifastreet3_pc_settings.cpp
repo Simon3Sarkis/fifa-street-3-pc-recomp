@@ -172,8 +172,8 @@ void LoadRows() {
   }
   // The pages in the order the model gives them (Updates last).
   std::stable_sort(g.rows.begin(), g.rows.end(), [](const Row& a, const Row& b) {
-    static constexpr std::string_view kOrder[] = {"Display", "Graphics", "Audio", "Controller",
-                                                  "Updates"};
+    static constexpr std::string_view kOrder[] = {"Display",    "Graphics", "Performance", "Audio",
+                                                  "Controller", "Updates"};
     auto rank = [](const std::string& p) {
       return int(std::find(std::begin(kOrder), std::end(kOrder), p) - std::begin(kOrder));
     };

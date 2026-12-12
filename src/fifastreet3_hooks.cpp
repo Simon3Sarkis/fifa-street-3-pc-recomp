@@ -56,6 +56,8 @@ struct AllowPtraceIfRequested {
 }  // namespace
 #endif
 
+REXCVAR_DECLARE(double, video_mode_refresh_rate);
+
 REXCVAR_DEFINE_INT32(fs3_worker_idle_spin_us, 50, "FIFA Street 3",
                      "Job worker threads: keep polling an empty job list this long before sleeping");
 REXCVAR_DEFINE_INT32(fs3_worker_idle_sleep_us, 100, "FIFA Street 3",
@@ -877,6 +879,175 @@ REX_HOOK_RAW(sub_82339280) {
 
 // sub_82255058: the screen fade / flash (end of a replay, cuts): one rectangle over the whole
 // stage, drawn with the stage matrix. It covers the whole screen, so the matrix stays as it is.
+// Motion trace (testing): one text line per event, to see what the game's own time step and camera
+// do at each frame rate. T = main loop tick (host us, the tick's time step in ms), S = swap,
+// R = render clock advance (host us, measured seconds, seconds used, position before, position
+// after, steps per second), C = a vertex constant upload of 3+ registers (caller, first register, count, first 16 floats).
+REXCVAR_DEFINE_STRING(fs3_debug_motion_trace, "", "FIFA Street 3/Debug",
+                      "Testing: write the main loop's time steps, swaps and camera constants here")
+    .debug_only();
+REXCVAR_DEFINE_INT32(fs3_debug_motion_trace_constants, 0, "FIFA Street 3/Debug",
+                     "Testing: constant uploads written per swap in fs3_debug_motion_trace")
+    .range(0, 10000)
+    .debug_only();
+
+namespace {
+FILE* MotionTrace() {
+  static FILE* file = [] {
+    const std::string path = REXCVAR_GET(fs3_debug_motion_trace);
+    FILE* f = path.empty() ? nullptr : std::fopen(path.c_str(), "w");
+    if (f) {
+      std::setvbuf(f, nullptr, _IOFBF, 1 << 20);
+    }
+    return f;
+  }();
+  return file;
+}
+long long TraceMicroseconds() {
+  static const auto start = std::chrono::steady_clock::now();
+  return std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now() -
+                                                              start)
+      .count();
+}
+std::atomic<int32_t> g_trace_constants_left{0};
+void TraceConstants(uint8_t* base, uint32_t lr, uint32_t device, uint32_t first, uint32_t count) {
+  if (count < 3 || !MotionTrace() || g_trace_constants_left.load(std::memory_order_relaxed) <= 0) {
+    return;
+  }
+  g_trace_constants_left.fetch_sub(1, std::memory_order_relaxed);
+  std::string line = fmt::format("C {:08X} {} {}", lr, first, count);
+  const uint32_t src = device + (first + 0x78) * 16;
+  for (uint32_t i = 0; i < 16; ++i) {
+    const uint32_t bits = REX_LOAD_U32(src + i * 4);
+    float f;
+    std::memcpy(&f, &bits, 4);
+    line += fmt::format(" {:.6g}", f);
+  }
+  std::fprintf(MotionTrace(), "%s\n", line.c_str());
+}
+}  // namespace
+
+// sub_821E83E0: the main loop tells its listeners the tick's time step (r4, whole milliseconds).
+REX_HOOK_RAW(sub_821E83E0) {
+  if (FILE* f = MotionTrace()) {
+    std::fprintf(f, "T %lld %u\n", TraceMicroseconds(), ctx.r4.u32);
+  }
+  __imp__sub_821E83E0(ctx, base);
+}
+
+// sub_8250AB58: D3D Swap.
+REX_HOOK_RAW(sub_8250AB58) {
+  if (FILE* f = MotionTrace()) {
+    std::fprintf(f, "S %lld\n", TraceMicroseconds());
+    g_trace_constants_left.store(REXCVAR_GET(fs3_debug_motion_trace_constants));
+  }
+  __imp__sub_8250AB58(ctx, base);
+}
+
+// Frame pacing. Two things in the game make motion uneven when drawn frames don't all take exactly
+// one vblank (measured 2026-12-12, NOTES 31):
+// 1. A frame that misses its vblank, even by 0.1 ms, waits for the whole next one: 144 FPS came out
+//    as 14 / 7 / 7 ms frames (109 FPS on an RTX 4090), 60 on a slower GPU as a 60 / 30 mix.
+//    The console's D3D has a setting for this (the "present immediate threshold": how late, in
+//    percent of a vblank period, a frame may still be flipped at once); the game leaves it at 0.
+// 2. The render clock adds the time measured between two calls on the CPU, which varies by a few
+//    ms even when the frames are shown evenly, and that variation is drawn as motion.
+REXCVAR_DEFINE_BOOL(smooth_frame_pacing, true, "FIFA Street 3",
+                    "Even motion at any frame rate (fs3_present_late_frames and fs3_even_motion; "
+                    "off = both off, as on the console)")
+    .lifecycle(rex::cvar::Lifecycle::kHotReload);
+REXCVAR_DEFINE_BOOL(fs3_present_late_frames, true, "FIFA Street 3",
+                    "A frame that misses its vblank is shown at once instead of waiting for the "
+                    "next one (off = as on the console: a late frame halves the frame rate)")
+    .lifecycle(rex::cvar::Lifecycle::kHotReload);
+REXCVAR_DEFINE_BOOL(fs3_even_motion, true, "FIFA Street 3",
+                    "Move players, ball and camera by an even time per frame (off = by the CPU time "
+                    "measured each frame, as on the console)")
+    .lifecycle(rex::cvar::Lifecycle::kHotReload);
+
+// sub_8250A518: D3D's swap interrupt. r3 = new front buffer page | interval << 8 | threshold (%).
+REX_HOOK_RAW(sub_8250A518) {
+  if (REXCVAR_GET(smooth_frame_pacing) && REXCVAR_GET(fs3_present_late_frames)) {
+    ctx.r3.u64 = (ctx.r3.u32 & ~0xFFu) | 100u;
+  }
+  __imp__sub_8250A518(ctx, base);
+}
+
+namespace {
+
+// The even time step for the render clock: follows the measured time exactly over time, but spreads
+// the frame-to-frame variation out.
+class FrameClock {
+ public:
+  double Step(double measured, double period) {
+    // Loading, a pause, a debugger: pass it through and start again.
+    if (!(measured > 0.0) || measured > 0.25) {
+      frames_ = 0;
+      error_ = 0.0;
+      return measured;
+    }
+    if (frames_ == 0) {
+      average_ = measured;
+    }
+    // A long frame among normal ones (a hitch) must not drag the average.
+    const double limited = std::clamp(measured, average_ * 0.5, average_ * 1.6);
+    const double weight = std::max(1.0 / 24.0, 1.0 / double(++frames_));
+    average_ += (limited - average_) * weight;
+    frames_ = std::min(frames_, 1000);
+    // Keeping up with the vblank: exactly one period per frame.
+    const double step = std::abs(average_ - period) < 0.04 * period ? period : average_;
+    error_ += measured - step;
+    if (std::abs(error_) > 1.5 * step) {  // a real hitch: catch up at once
+      const double out = std::max(0.0, step + error_);
+      error_ = 0.0;
+      return out;
+    }
+    const double correction = std::clamp(error_ * 0.05, -0.03 * step, 0.03 * step);
+    error_ -= correction;
+    return step + correction;
+  }
+
+ private:
+  double average_ = 0.0;
+  double error_ = 0.0;  // measured time not yet given to the game
+  int frames_ = 0;
+};
+FrameClock g_frame_clock;
+
+}  // namespace
+
+// sub_8247F238: a stopwatch's elapsed time (f1, in its unit). Only the render clock's own reading
+// (from sub_8229BDF0, seconds) is evened out.
+REX_HOOK_RAW(sub_8247F238) {
+  const uint32_t lr = uint32_t(ctx.lr);
+  __imp__sub_8247F238(ctx, base);
+  if (lr == 0x8229BE24 && REXCVAR_GET(smooth_frame_pacing) && REXCVAR_GET(fs3_even_motion)) {
+    const double rate = std::clamp(REXCVAR_GET(video_mode_refresh_rate), 24.0, 240.0);
+    ctx.f1.f64 = double(float(g_frame_clock.Step(ctx.f1.f64, 1.0 / rate)));
+  }
+}
+
+// The render clock. The game simulates in fixed steps on one thread and draws between two of them
+// on another: sub_8229BDF0 (called once per drawn frame) moves the clock at r3 by the time since
+// the last call. +8 = position (u32 step, float part of a step), +0 = the position expected for
+// the next frame, which tells the simulation when to run its next step.
+REX_HOOK_RAW(sub_8229BDF0) {
+  const uint32_t clock = ctx.r3.u32;
+  FILE* trace = MotionTrace();
+  auto position = [&]() {
+    return double(REX_LOAD_U32(clock + 8)) + double(LoadFloat(base, clock + 12));
+  };
+  const double before = trace ? position() : 0.0;
+  const double expected =
+      trace ? double(REX_LOAD_U32(clock)) + double(LoadFloat(base, clock + 4)) : 0.0;
+  __imp__sub_8229BDF0(ctx, base);
+  if (trace) {
+    std::fprintf(trace, "R %lld %.6f %.5f %.5f %.5f %.3f\n", TraceMicroseconds(),
+                 double(LoadFloat(base, clock + 16)), before, expected, position(),
+                 double(LoadFloat(base, 0x82663038)));
+  }
+}
+
 namespace {
 thread_local bool g_drawing_screen_fade = false;
 }
@@ -894,6 +1065,7 @@ REX_HOOK_RAW(sub_82506F88) {
   const uint32_t first = ctx.r4.u32;
   const uint32_t count = ctx.r6.u32;
   __imp__sub_82506F88(ctx, base);
+  TraceConstants(base, lr, device, first, count);
   auto is_stage_matrix = [&]() {
     if (first != 0 || count < 4) {
       return false;
