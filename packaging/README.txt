@@ -1,4 +1,4 @@
-FIFA Street 3 - PC port, version 0.1.0
+FIFA Street 3 - PC port, version 0.1.1
 ======================================
 
 A native PC and Steam Deck port of the Xbox 360 FIFA Street 3, made by static recompilation

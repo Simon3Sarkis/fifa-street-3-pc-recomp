@@ -13,7 +13,7 @@ version: crashes, picture or sound differences, slowdowns.
 **No game files are in this repository or its releases.** You need your own copy of the game; everything
 derived from it (`game/`, `generated/`, `work/`, `out/`) stays local.
 
-## Playing (release 0.1.0)
+## Playing (release 0.1.1)
 
 1. Download the [latest release](https://github.com/Simon3Sarkis/fifa-street-3-pc-recomp/releases):
    `windows-x64.zip` for Windows, `linux-x86_64.tar.gz` for Linux and the Steam Deck. Unpack it anywhere.
@@ -128,7 +128,7 @@ settings, each with what it fixes and how it was measured.
 ```bash
 # In WSL, in the Linux build tree (sources synced from this checkout): build and package the release
 cmake --build out/build/linux-amd64-relwithdebinfo
-bash tools/make_release_linux.sh 0.1.0      # dist/fifastreet3-0.1.0-linux-x86_64.tar.gz
+bash tools/make_release_linux.sh 0.1.1      # dist/fifastreet3-0.1.1-linux-x86_64.tar.gz
 ```
 ```bash
 # From Git Bash on the PC: run a test script on the Deck over SSH (DECK=deck@<host> or tools/deck/deck.local)
