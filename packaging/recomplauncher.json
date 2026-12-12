@@ -1,7 +1,7 @@
 {
   "$schema": "https://recomplauncher.com/schema/recomplauncher.json",
   "format": 1,
-  "name": "FIFA Street 3 (barebone PC port)",
+  "name": "FIFA Street 3 (PC port)",
   "repo": "Simon3Sarkis/fifa-street-3-pc-recomp",
   "inputs": [
     {
@@ -259,7 +259,7 @@
     {
       "id": "upscaling_filter",
       "label": "Upscaling filter",
-      "help": "How the picture is fitted to the screen. Bilinear is a plain stretch, as before. AMD FSR 1 upscales edge-aware and sharpens; AMD CAS sharpens. Can also be changed in the game (F1).",
+      "help": "How the picture is fitted to the screen. Bilinear is a plain stretch, as before. AMD FSR 1 upscales edge-aware and sharpens; AMD CAS sharpens. Can also be changed in the game (PC SETTINGS).",
       "group": "Graphics",
       "choices": [
         {

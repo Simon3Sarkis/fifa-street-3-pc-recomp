@@ -1,19 +1,19 @@
-# FIFA Street 3 PC port - barebone port
+# FIFA Street 3 PC port
 
 <a href="https://recomplauncher.com"><picture><source media="(prefers-color-scheme: dark)" srcset="https://recomplauncher.com/assets/press/launcher/badge-light.svg"><img alt="Get it on RecompLauncher" src="https://recomplauncher.com/assets/press/launcher/badge-dark.svg" height="48"></picture></a>
 
 A static recompilation of the Xbox 360 version of FIFA Street 3 (NTSC, title 4541083B) to native
 Windows and Linux / Steam Deck builds, with the [ReXGlue SDK](https://github.com/Simon3Sarkis/fifa-street-3-rexglue-sdk).
 
-**This is a barebone port, released for testing.** The goal right now is to play exactly like the
-Xbox 360 version (1:1) at a stable 60 FPS. It will improve over time. Please report anything that
-doesn't match the Xbox 360 version: crashes, picture or sound differences, slowdowns. **Feature
-requests come later**, once the port plays 1:1.
+It plays like the Xbox 360 version (1:1) at a stable 60 FPS by default, with PC options on top:
+resolutions up to 8K, wide screens, higher frame rates, PlayStation and Switch controllers, and
+the settings in the game's own menus. Please report anything that doesn't match the Xbox 360
+version: crashes, picture or sound differences, slowdowns.
 
 **No game files are in this repository or its releases.** You need your own copy of the game; everything
 derived from it (`game/`, `generated/`, `work/`, `out/`) stays local.
 
-## Playing (release 0.0.5)
+## Playing (release 0.1.0)
 
 1. Download the [latest release](https://github.com/Simon3Sarkis/fifa-street-3-pc-recomp/releases):
    `windows-x64.zip` for Windows, `linux-x86_64.tar.gz` for Linux and the Steam Deck. Unpack it anywhere.
@@ -127,7 +127,7 @@ settings, each with what it fixes and how it was measured.
 ```bash
 # In WSL, in the Linux build tree (sources synced from this checkout): build and package the release
 cmake --build out/build/linux-amd64-relwithdebinfo
-bash tools/make_release_linux.sh 0.0.5      # dist/fifastreet3-0.0.5-linux-x86_64.tar.gz
+bash tools/make_release_linux.sh 0.1.0      # dist/fifastreet3-0.1.0-linux-x86_64.tar.gz
 ```
 ```bash
 # From Git Bash on the PC: run a test script on the Deck over SSH (DECK=deck@<host> or tools/deck/deck.local)

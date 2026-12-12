@@ -46,7 +46,7 @@ using Notice = rex::ui::LauncherDialog::UpdateNotice;
 using State = Notice::State;
 
 constexpr const char* kRepo = "Simon3Sarkis/fifa-street-3-pc-recomp";
-// The newest releases of any kind, newest first (every release so far is a pre-release).
+// The newest releases of any kind, newest first (pre-releases count too).
 constexpr const char* kApiPath = "/repos/Simon3Sarkis/fifa-street-3-pc-recomp/releases?per_page=5";
 constexpr const char* kWindowsAsset = "-windows-x64.zip";
 // Generic: no user or machine details in the requests.

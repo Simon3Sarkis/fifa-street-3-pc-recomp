@@ -1,13 +1,12 @@
-FIFA Street 3 - PC port, version 0.0.5 (pre-release, barebone port)
-=====================================================================
+FIFA Street 3 - PC port, version 0.1.0
+======================================
 
 A native PC and Steam Deck port of the Xbox 360 FIFA Street 3, made by static recompilation
-(ReXGlue SDK). This is a BAREBONE PORT: the goal is to play exactly like the Xbox 360 version first.
-It will improve over time.
+(ReXGlue SDK). By default it plays exactly like the Xbox 360 version (16:9, 60 FPS); the PC
+options are in PC SETTINGS in the game's menus.
 
-This release is for TESTING. Please report what doesn't work like the Xbox 360 version (crashes,
-picture or sound differences, slowdowns). Feature requests come later, once the port plays 1:1
-with the Xbox 360 version.
+Please report what doesn't work like the Xbox 360 version (crashes, picture or sound differences,
+slowdowns).
 
 You need your own copy of the game. No game files are included.
 

@@ -1,8 +1,8 @@
 // fifastreet3 - updates from the project's GitHub releases (the Updates tab of the launcher and of
-// the in-game options menu).
+// PC SETTINGS in the game).
 //
-// Check: one request to GitHub for the newest release (pre-releases count: every release so far
-// is one), compared with the VERSION file next to the program. Nothing happens without the
+// Check: one request to GitHub for the newest release (pre-releases count
+// too), compared with the VERSION file next to the program. Nothing happens without the
 // player: the Updates tab shows what is newer, and Update (Windows) downloads its Windows zip,
 // checks it against the SHA-256 GitHub lists for it, unpacks it with Windows' own tar.exe and puts
 // its files over the program's (files in use are renamed to .old first and removed at the next
