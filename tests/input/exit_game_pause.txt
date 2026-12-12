@@ -1,0 +1,25 @@
+# EXIT GAME from the pause menu (below QUIT): the popup asks, NO keeps the game, then Yes closes the
+# program by itself mid-match. Use -Save work\saves\fresh_profile and --hid_virtual_pad=xbox360.
+0      log boot
++24000 press START 150
++3000  press START 150
++1500  press A 150      # PLAY NOW
++4500  press A 150
++4500  press A 150
++5000  press A 150
++7000  press B 150
++1500  press UP 150
++800   press A 150
++4000  press START 150
++1500  press UP 120     # EXIT GAME
++700   snap p01_row
++300   press A 150
++1500  snap p02_popup
++300   press A 150      # NO (the default)
++1500  snap p03_no
++300   press A 150
++1500  press UP 120     # YES
++600   snap p04_yes
++300   press A 150
++10000 log phase: still running (EXIT GAME failed)
++500   quit

@@ -904,9 +904,26 @@ Code::iterator Seek(Code::iterator from, Code::iterator to, std::initializer_lis
   return to;
 }
 
+// EXIT GAME's two functions: exitGameAsk shows the game's Yes / No popup (as the pause menu's
+// QUIT does: _global.gStdPopup.showByObj), its Yes calls exitGameYes, which asks the port to close
+// the program (ltxt(kExitGameNowKey)). `confirm` is the popup's text key.
+Asm ExitGameFunctions(std::string_view confirm) {
+  Asm a;
+  a.Function("exitGameYes", "yes_end").Ltxt(kExitGameNowKey).Op({kPop}).Label("yes_end");
+  a.Function("exitGameAsk", "ask_end");
+  a.Push({S("message"), S(confirm), S("nButtons"), I(2), S("defaultBtn"), I(1)});
+  a.Push({S("btnLabel0"), S("Yes"), S("btnLabel1"), S("No"), S("callbackFunction0"),
+          S("exitGameYes")});
+  a.Op({kGetVariable}).Push({I(6)}).Op({kInitObject});
+  a.Push({I(1), S("_global")}).Op({kGetVariable}).Push({S("gStdPopup")}).Op({kGetMember});
+  a.Push({S("showByObj")}).Op({kCallMethod, kPop}).Label("ask_end");
+  return a;
+}
+
 // Main menu: one more row after MY FIFA STREET. A row is an object in mainMenuData.arrData; the
 // menu calls row.callback(row.param) when it is chosen, then opens row.screenID. PC SETTINGS
-// opens the GAME SETTINGS screen, after ltxt(kPcSettingsModeKey) asked for its PC version.
+// opens the GAME SETTINGS screen, after ltxt(kPcSettingsModeKey) asked for its PC version. Then
+// EXIT GAME: no screen, its callback shows the popup (as the ladder row's retire question does).
 bool PatchMainMenu(Movie& m) {
   auto row = m.code().begin();
   while (row != m.code().end() && !m.Has(*row, "SetupEASportsExtras")) {
@@ -927,23 +944,30 @@ bool PatchMainMenu(Movie& m) {
   a.Push({S("helpText")}).Ltxt(kPcSettingsHelpKey);
   a.Push({S("callback"), S("ltxt")}).Op({kGetVariable});
   a.Push({S("param"), S(kPcSettingsModeKey), I(5)}).Op({kInitObject, kSetMember});
-  return m.Emit(row, a).has_value() && m.WriteScript();
+  // The functions first: this runs once, as the menu's data is set up.
+  Asm exit = ExitGameFunctions(kExitGameConfirmKey);
+  exit.Push({S("mainMenuData")}).Op({kGetVariable}).Push({S("arrData")}).Op({kGetMember});
+  exit.Push({I(8), S("name"), S(kExitGameKey), S("helpText")}).Ltxt(kExitGameHelpKey);
+  exit.Push({S("callback"), S("exitGameAsk")}).Op({kGetVariable});
+  exit.Push({I(3)}).Op({kInitObject, kSetMember});
+  return m.Emit(row, a).has_value() && m.Emit(row, exit).has_value() && m.WriteScript();
 }
 
 // Pause menu: button.setOnInput(key, function, parameter, sound). Seven placed buttons, btn0
 // (RESUME MATCH) to btn6 (QUIT). QUIT becomes btn7 and stays where it is, PC SETTINGS is the new
-// btn6, and the others move up one line. PC SETTINGS calls a new function: ask for the PC
-// version of GAME SETTINGS, then open it as the GAME SETTINGS button does (changeSettings).
+// btn6, the others move up one line, and EXIT GAME is a new btn8 one line below QUIT. PC SETTINGS
+// calls a new function: ask for the PC version of GAME SETTINGS, then open it as the GAME
+// SETTINGS button does. EXIT GAME asks as QUIT does (ExitGameFunctions).
 bool PatchPauseMenu(Movie& m) {
   const auto body = m.Function("initButtons");
   if (!body || m.code().back().op != kEnd) {
     return Fail(__LINE__);
   }
   const auto seven = m.Id(Constant{kInteger, 7});
-  const auto eight = m.Id(Constant{kInteger, 8});
+  const auto nine = m.Id(Constant{kInteger, 9});
   const auto last = m.Text("btn7");
   const auto last_id = last ? m.Id(*last) : std::nullopt;
-  if (!seven || !eight || !last_id) {
+  if (!seven || !nine || !last_id) {
     return Fail(__LINE__);
   }
   int counts = 0, renamed = 0;
@@ -953,7 +977,7 @@ bool PatchPauseMenu(Movie& m) {
       continue;
     }
     if (it->ids.size() == 2 && m.At(it->ids[0]).type == kRegister && it->ids[1] == *seven) {
-      it->ids[1] = *eight;  // the loop over the buttons
+      it->ids[1] = *nine;  // the loop over the buttons
       ++counts;
     }
     if (m.Has(*it, "Quit")) {
@@ -984,15 +1008,26 @@ bool PatchPauseMenu(Movie& m) {
   button.Push({S("INPUTCODE")}).Op({kGetVariable}).Push({S("NEXT")}).Op({kGetMember});
   button.Push({I(2), R(1), S("btn6")}).Op({kGetMember});
   button.Push({S("setOnInput")}).Op({kCallMethod, kPop});
+  button.Push({B(true), S(kExitGameKey), I(2), R(1), S("btn8")}).Op({kGetMember});
+  button.Push({S("setText")}).Op({kCallMethod, kPop});
+  button.Push({S("exitGameAsk")}).Op({kGetVariable});
+  button.Push({S("INPUTCODE")}).Op({kGetVariable}).Push({S("NEXT")}).Op({kGetMember});
+  button.Push({I(2), R(1), S("btn8")}).Op({kGetMember});
+  button.Push({S("setOnInput")}).Op({kCallMethod, kPop});
+  // One piece: a function's end label at the end of the script would take in code emitted there
+  // later.
+  const Asm exit = ExitGameFunctions(kExitGameConfirmMatchKey);
+  open.items.insert(open.items.end(), exit.items.begin(), exit.items.end());
   if (!m.Emit(std::prev(m.code().end()), open) || !m.Emit(quit, button) || !m.WriteScript()) {
     return Fail(__LINE__);
   }
 
-  // The timeline: move the buttons, add the eighth.
+  // The timeline: move the buttons, add the eighth (QUIT's old place) and the ninth below it.
   auto data = m.data();
   const uint32_t frame = BE32(&data[m.root() + 20]);
   const uint32_t count = BE32(&data[frame]), items = BE32(&data[frame + 4]);
   constexpr uint32_t kPlaceSize = 64, kName = 52, kY = 36, kDepth = 8, kFreeDepth = 42;
+  constexpr uint32_t kFreeDepth2 = 43;
   const auto y = [&](uint32_t item) {
     const uint32_t bits = BE32(&data[item + kY]);
     float v;
@@ -1009,18 +1044,19 @@ bool PatchPauseMenu(Movie& m) {
     if (text.size() == 4 && text.starts_with("btn") && text[3] >= '0' && text[3] <= '6') {
       buttons[text[3] - '0'] = item;
     }
-    if (BE32(&data[item + kDepth]) == kFreeDepth) {
+    if (BE32(&data[item + kDepth]) == kFreeDepth || BE32(&data[item + kDepth]) == kFreeDepth2) {
       return Fail(__LINE__);
     }
   }
-  const uint32_t list = m.Allocate((count + 1) * 4);
+  const uint32_t list = m.Allocate((count + 2) * 4);
   if (!list || !buttons[0] || !buttons[1] || !buttons[6]) {
     return Fail(__LINE__);
   }
   std::memcpy(&data[list], &data[items], size_t(count) * 4);
   m.Free(items, count * 4);  // the old list: room for the new button
   const uint32_t eighth = m.Allocate(kPlaceSize), text = m.Allocate(5);
-  if (!eighth || !text) {
+  const uint32_t ninth = m.Allocate(kPlaceSize), text2 = m.Allocate(5);
+  if (!eighth || !text || !ninth || !text2) {
     return Fail(__LINE__);
   }
   const float line = y(buttons[1]) - y(buttons[0]);
@@ -1031,6 +1067,16 @@ bool PatchPauseMenu(Movie& m) {
   std::memcpy(&data[text], "btn7", 5);
   PutBE32(&data[eighth + kName], text);
   PutBE32(&data[eighth + kDepth], kFreeDepth);
+  std::memcpy(&data[ninth], &data[buttons[6]], kPlaceSize);
+  std::memcpy(&data[text2], "btn8", 5);
+  PutBE32(&data[ninth + kName], text2);
+  PutBE32(&data[ninth + kDepth], kFreeDepth2);
+  {
+    const float v = y(buttons[6]) + line;
+    uint32_t bits;
+    std::memcpy(&bits, &v, 4);
+    PutBE32(&data[ninth + kY], bits);
+  }
   for (uint32_t item : buttons) {
     if (!item) {
       return Fail(__LINE__);
@@ -1041,7 +1087,8 @@ bool PatchPauseMenu(Movie& m) {
     PutBE32(&data[item + kY], bits);
   }
   PutBE32(&data[list + count * 4], eighth);
-  PutBE32(&data[frame], count + 1);
+  PutBE32(&data[list + (count + 1) * 4], ninth);
+  PutBE32(&data[frame], count + 2);
   PutBE32(&data[frame + 4], list);
   return true;
 }
@@ -1258,9 +1305,10 @@ std::vector<uint8_t> PatchMenuMovie(std::string_view name, std::span<const uint8
   movie.DropTraces();
   movie.ShareConstants();
   // Room for the new code and strings: the unpacked data may grow (the game sizes it from the
-  // RefPack header); the packed size can't.
+  // RefPack header); the packed size can't. A script that grows moves whole into this room.
   const bool settings = name == kMenuMovies[2] || name == kMenuMovies[3];
-  if (!movie.GrowEntry(0, settings ? 12288 : 1024) || !movie.GrowEntry(1, 1024)) {
+  const bool pause = name == kMenuMovies[1];
+  if (!movie.GrowEntry(0, settings ? 12288 : pause ? 16384 : 1024) || !movie.GrowEntry(1, 1024)) {
     return {};
   }
   if (!(settings                  ? PatchGameSettings(movie)

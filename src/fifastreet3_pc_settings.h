@@ -25,7 +25,11 @@ inline constexpr int32_t kFirstPcSetting = 1000;
 void SetPcSettingsModel(rex::ui::SettingsModel* model,
                         std::function<void(std::function<void()>)> run_in_ui);
 
-// ltxt(key): the text for the port's keys (PC_SETTINGS..., PCS_...), nothing for the game's.
+// What EXIT GAME's Yes does: close the program as closing its window does.
+void SetExitGame(std::function<void()> exit_game);
+
+// ltxt(key): the text for the port's keys (PC_SETTINGS..., PCS_..., EXIT_GAME...), nothing for
+// the game's.
 std::optional<std::string> PcSettingsText(std::string_view key);
 
 // GetSetting / SetSetting for the PC screen's setting ids.

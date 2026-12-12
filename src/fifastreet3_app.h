@@ -153,6 +153,14 @@ class FifaStreet3App : public rex::ReXApp {
     fs3::SetPcSettingsModel(settings_.get(), [this](std::function<void()> task) {
       app_context().CallInUIThreadDeferred(std::move(task));
     });
+    // EXIT GAME (main and pause menus): as closing the window.
+    fs3::SetExitGame([this]() {
+      app_context().CallInUIThreadDeferred([this]() {
+        if (auto* w = window()) {
+          w->RequestClose();
+        }
+      });
+    });
   }
 
  private:
@@ -168,5 +176,8 @@ class FifaStreet3App : public rex::ReXApp {
   std::unique_ptr<rex::ui::SettingsModel> settings_;
 
  public:
-  ~FifaStreet3App() override { fs3::SetPcSettingsModel(nullptr, {}); }
+  ~FifaStreet3App() override {
+    fs3::SetExitGame({});
+    fs3::SetPcSettingsModel(nullptr, {});
+  }
 };

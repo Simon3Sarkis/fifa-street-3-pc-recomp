@@ -7,7 +7,8 @@
 +3000  press START 150
 +1500  log phase: test rumble
 +0     set hid_test_rumble 1
-+1500  press UP 120     # PC SETTINGS
++1500  press UP 120     # EXIT GAME
++300   press UP 120     # PC SETTINGS
 +700   press A 150
 +2500  trigger R 1.0 150   # GRAPHICS
 +1200  trigger R 1.0 150   # AUDIO

@@ -12,7 +12,7 @@ run with `tools/run_script.ps1 -Save work\saves\fresh_profile`. Snaps: `work/sna
 | Item | Status | Evidence |
 |---|---|---|
 | Front end: legal, title, press start, profile create, autosave notices, main menu | Works | NOTES 4 (`play_now.txt`) |
-| PC SETTINGS: the port adds a last main-menu row and a pause-menu row (QUIT stays at its place, the other rows move up one line); both open the game's own GAME SETTINGS screen with the port's pages; `pc_settings_entry = false` gives the console's menus | Port addition | NOTES 30 (`pc_settings.txt`, `vpad_controls.txt`) |
+| PC SETTINGS: the port adds a last main-menu row and a pause-menu row (QUIT stays at its place, the other rows move up one line); both open the game's own GAME SETTINGS screen with the port's pages; EXIT GAME below them (main menu's last row, pause menu below QUIT) asks with the game's Yes / No popup and closes the program; `pc_settings_entry = false` gives the console's menus | Port addition | NOTES 30 (`pc_settings.txt`, `vpad_controls.txt`, `exit_game.txt`, `exit_game_pause.txt`) |
 | Play Now: teams, line-ups, match settings, match | Works | NOTES 4, 6 |
 | FIFA Street Challenge: challenge, team, progress, sides, line-ups, loading tip, team intros, 5-min match, post-game menu (rematch / next / continues / restart confirm) | Works | `px_challenge`, `px_fullmatch2`, `px_sides` (2026-11-27) |
 | A timed match to the final whistle | Works | `px_fullmatch2`: 5:00 to 0:00, post-game menu |

@@ -1,0 +1,19 @@
+# EXIT GAME in the game's own menus. The main menu's last row: the popup asks, NO keeps the game (the
+# menu stays), then Yes closes the program by itself (no `quit` line: the run ends when the game
+# does). Use -Save work\saves\fresh_profile and --hid_virtual_pad=xbox360. exit_game_pause.txt does
+# the same from the pause menu in a match.
+0      log boot
++24000 press START 150
++3000  press START 150
++1500  press UP 120     # EXIT GAME
++700   snap e01_row
++300   press A 150
++1500  snap e02_popup
++300   press A 150      # NO (the default)
++1500  snap e03_no
++300   press A 150
++1500  press UP 120     # YES
++600   snap e04_yes
++300   press A 150
++10000 log phase: still running (EXIT GAME failed)
++500   quit

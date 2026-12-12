@@ -9,7 +9,8 @@
 +0     log phase: main menu
 +0     set hid_trigger_effect rumble
 +0     set hid_light_bar FF1010
-+0     press UP 120     # PC SETTINGS
++0     press UP 120     # EXIT GAME
++300   press UP 120     # PC SETTINGS
 +700   press A 150
 +2500  trigger R 1.0 150   # GRAPHICS
 +1200  trigger R 1.0 150   # AUDIO
@@ -22,7 +23,8 @@
 +1500  log phase: light bar picked
 +0     press B 150
 +2500  log phase: menu closed
-+0     press DOWN 120   # PLAY NOW (PC SETTINGS is the last row)
++0     press DOWN 120   # EXIT GAME
++300   press DOWN 120   # PLAY NOW (the menu wraps around)
 +800   press A 150   # PLAY NOW
 +6000  press A 150   # select teams
 +5000  press A 150   # line-ups

@@ -1,4 +1,5 @@
-# PC SETTINGS in the game's own menus: the main menu's last row, then the pause menu's seventh.
+# PC SETTINGS in the game's own menus: the main menu's row above EXIT GAME, then the pause menu's
+# seventh.
 # Each opens the game's GAME SETTINGS screen with the port's settings: change a value, turn the
 # pages with RT / LT, restore the defaults with Y (twice), leave with B, open it again (a menu
 # loaded a second time), and the game carries on.
@@ -7,6 +8,7 @@
 +24000 press START 150
 +3000  press START 150
 +1500  press UP 120
++300   press UP 120
 +700   snap s01_row
 +300   press A 150
 +2500  snap s02_display
@@ -47,6 +49,7 @@
 +700   snap s13_moves
 +300   press DOWN 120
 +300   press DOWN 120
++300   press DOWN 120
 +700   press A 150
 +4500  press A 150
 +4500  press A 150
@@ -56,6 +59,7 @@
 +800   press A 150
 +4000  press START 150
 +1500  snap s14_pause
++300   press UP 120
 +300   press UP 120
 +300   press UP 120
 +700   snap s15_pause_row

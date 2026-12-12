@@ -1,5 +1,6 @@
-// fifastreet3 - PC SETTINGS in the game's own menus: an entry in the main and pause menus that
-// opens the game's GAME SETTINGS screen with the port's settings (fifastreet3_pc_settings.h).
+// fifastreet3 - PC SETTINGS and EXIT GAME in the game's own menus: entries in the main and pause
+// menus; PC SETTINGS opens the game's GAME SETTINGS screen with the port's settings
+// (fifastreet3_pc_settings.h), EXIT GAME asks with the game's popup and closes the program.
 //
 // The menus are scripted movies (EA's "Apt") in the game's menu archive. This edits the player's
 // own data while the game reads it, as the button pictures do: the files on disk stay as they
@@ -29,6 +30,13 @@ inline constexpr std::string_view kMenuMovies[] = {
 inline constexpr std::string_view kPcSettingsKey = "PC_SETTINGS";
 inline constexpr std::string_view kPcSettingsHelpKey = "PC_SETTINGS_HELP";
 inline constexpr std::string_view kPcSettingsModeKey = "PC_SETTINGS_MODE";
+// EXIT GAME (main menu and pause menu): its name and help, the game's own Yes / No popup asks
+// (from the pause menu: a match in progress is lost), and Yes looks up kExitGameNowKey.
+inline constexpr std::string_view kExitGameKey = "EXIT_GAME";
+inline constexpr std::string_view kExitGameHelpKey = "EXIT_GAME_HELP";
+inline constexpr std::string_view kExitGameConfirmKey = "EXIT_GAME_CONFIRM";
+inline constexpr std::string_view kExitGameConfirmMatchKey = "EXIT_GAME_CONFIRM_MATCH";
+inline constexpr std::string_view kExitGameNowKey = "EXIT_GAME_NOW";
 
 // One entry's data (RefPack) with the new menu entry, repacked into exactly `packed.size()`
 // bytes. Empty if the data isn't the expected one or it doesn't fit (the game's own stays).

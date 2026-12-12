@@ -32,11 +32,12 @@ disc image (it checks it's FIFA Street 3), shows the display settings on the gam
 the game straight in. Your saves and shader cache then live in the game's `recompdata` folder, which
 the launcher backs up (saves only).
 
-**PC SETTINGS** in the game: the last row of the main menu and a row of the pause menu, built
+**PC SETTINGS** in the game: a row of the main menu and of the pause menu, built
 into the game's own settings screen like a native PC version (same panel, sounds and animations).
 Pages turn with **LT / RT**, left / right change a value, **Y** (twice) restores every default,
 **B** saves and goes back. Every option's default is the Xbox 360 picture; the help line says
-which ones take effect the next time the game starts.
+which ones take effect the next time the game starts. **EXIT GAME**, the last row of both menus,
+closes the game after the game's own Yes / No question.
 - **Display:** display, screen mode (windowed / borderless / exclusive), refresh rate, vsync,
   aspect ratio (16:9, auto, 16:10, 21:9, 32:9), FPS counter.
 - **Graphics:** resolution (640 x 360 for weak GPUs, 720p as on the console, 1080p, 1440p, 4K up to

@@ -24,10 +24,10 @@ Starting it
 
 Options
 -------
-Before the game: the launcher screen. In the game: PC SETTINGS, the last row of the main menu
-and a row of the pause menu, in the game's own settings screen. LT / RT turn the pages, left /
-right change a value, Y (twice) restores every default, B saves and goes back. Every option's
-default is the Xbox 360 picture.
+Before the game: the launcher screen. In the game: PC SETTINGS, a row of the main menu and of
+the pause menu, in the game's own settings screen. LT / RT turn the pages, left / right change a
+value, Y (twice) restores every default, B saves and goes back. Every option's default is the
+Xbox 360 picture. EXIT GAME, the last row of both menus, closes the game (it asks first).
 - Display: display, screen mode, refresh rate, vsync, aspect ratio, FPS counter (off / FPS /
   FPS + frame time / detailed).
 - Graphics: resolution (from 640 x 360 for weak GPUs through 720p as on the console, 1080p, 1440p

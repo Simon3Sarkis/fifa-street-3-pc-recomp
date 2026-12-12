@@ -764,6 +764,17 @@ audio check by ear, saves reloaded, 2-player.
       ids works the first time and reads the wrong constants after the menu is loaded again: the
       pause menu's GAME SETTINGS crashed (call to 0x0) leaving it after a page change. Fix:
       `Movie::Renumber()` walks all code after patching and writes a fresh table in walk order.
+    - **EXIT GAME** (after 0.1.0, asked for by the owner): main menu row arrData[8] `{EXIT_GAME,
+      ltxt(EXIT_GAME_HELP), callback exitGameAsk}` (no screenID: doNext only calls the callback,
+      as the ladder row does); pause menu btn8 one line below QUIT (placement depth 43, the
+      button loop counts 9). exitGameAsk shows the game's popup as QUIT does
+      (`_global.gStdPopup.showByObj({message, nButtons 2, defaultBtn 1 = NO, btnLabel0 "Yes",
+      btnLabel1 "No", callbackFunction0 exitGameYes})`; the popup runs the message through ltxt,
+      B doesn't close it, as with QUIT); exitGameYes looks up EXIT_GAME_NOW and the port closes the
+      window (RequestClose, the normal shutdown). Trap: functions emitted at the script's end must
+      be one Emit, else the first one's end label (= the End op) takes in the later ones. A script
+      that grows moves whole into the GrowEntry(0) room: the pause menu needs 16384.
+      Tests: exit_game.txt, exit_game_pause.txt (the run ends by itself, log "EXIT GAME: closing").
     - Pretend pad: SDL's virtual trigger axis is -32768..32767; the SDK sent 0..32767, so a
       trigger at rest read half pressed and LT / RT never fired (`virtual_pad.cpp` fixed).
     - Sizes (packed, must equal the original): 30_gameSettings 28532 of 28615 (tight),

@@ -222,7 +222,44 @@ std::string EntryText(bool help) {
   return texts->name;
 }
 
+// EXIT GAME's texts in the game's language.
+std::string ExitText(std::string_view key) {
+  struct Texts {
+    uint32_t language;  // XLanguage
+    const char *name, *help, *confirm, *match;
+  };
+  static constexpr Texts kTexts[] = {
+      {1, "EXIT GAME", "CLOSE THE GAME AND GO BACK TO THE DESKTOP.", "EXIT FIFA STREET 3?",
+       "EXIT FIFA STREET 3? THIS MATCH WILL BE LOST."},
+      {3, "SPIEL BEENDEN", "DAS SPIEL SCHLIESSEN UND ZUM DESKTOP ZURUECKKEHREN.",
+       "FIFA STREET 3 BEENDEN?", "FIFA STREET 3 BEENDEN? DIESES SPIEL GEHT VERLOREN."},
+      {4, "QUITTER LE JEU", "FERMER LE JEU ET REVENIR AU BUREAU.", "QUITTER FIFA STREET 3 ?",
+       "QUITTER FIFA STREET 3 ? CE MATCH SERA PERDU."},
+      {5, "SALIR DEL JUEGO", "CERRAR EL JUEGO Y VOLVER AL ESCRITORIO.", "SALIR DE FIFA STREET 3?",
+       "SALIR DE FIFA STREET 3? SE PERDERA ESTE PARTIDO."},
+      {6, "ESCI DAL GIOCO", "CHIUDI IL GIOCO E TORNA AL DESKTOP.", "USCIRE DA FIFA STREET 3?",
+       "USCIRE DA FIFA STREET 3? QUESTA PARTITA ANDRA PERSA."},
+  };
+  const Texts* texts = &kTexts[0];
+  for (const Texts& t : kTexts) {
+    if (t.language == REXCVAR_GET(user_language)) {
+      texts = &t;
+    }
+  }
+  return key == kExitGameHelpKey           ? texts->help
+         : key == kExitGameConfirmKey      ? texts->confirm
+         : key == kExitGameConfirmMatchKey ? texts->match
+                                           : texts->name;
+}
+
+std::function<void()> g_exit_game;
+
 }  // namespace
+
+void SetExitGame(std::function<void()> exit_game) {
+  std::lock_guard lock(g.mutex);
+  g_exit_game = std::move(exit_game);
+}
 
 void SetPcSettingsModel(rex::ui::SettingsModel* model,
                         std::function<void(std::function<void()>)> run_in_ui) {
@@ -232,6 +269,21 @@ void SetPcSettingsModel(rex::ui::SettingsModel* model,
 }
 
 std::optional<std::string> PcSettingsText(std::string_view key) {
+  if (key == kExitGameNowKey) {
+    REXLOG_INFO("EXIT GAME: closing");
+    std::function<void()> exit_game;
+    {
+      std::lock_guard lock(g.mutex);
+      exit_game = g_exit_game;
+    }
+    if (exit_game) {
+      exit_game();
+    }
+    return "";
+  }
+  if (key.starts_with(kExitGameKey)) {
+    return ExitText(key);
+  }
   if (!key.starts_with("PCS_") && !key.starts_with(kPcSettingsKey)) {
     return std::nullopt;
   }
