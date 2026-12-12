@@ -506,6 +506,7 @@ never inside a .pdata function. A second scan after adding them found nothing ne
 22. **2026-11-26, Stage B starts: 0.1.0 "PC options" (branches `pc-options-0.1` here and in the SDK).**
     Plan and per-option recipe in PLAN.md section 7. What went in and what was measured (PC, RTX 4090,
     2560x1440 120 Hz display, borderless):
+    - (The in-game overlay below was replaced by the game's own screen on 2026-12-11, NOTES 30.)
     - **The in-game menu holds the game** (`pause_in_options_menu`, default on; SDK
       `Runtime::SetGuestPaused`): guest audio callbacks stop, every guest thread parks at its next
       kernel wait / delay / yield (the kernel's existing title-termination safe point, plus
@@ -726,6 +727,54 @@ audio check by ear, saves reloaded, 2-player.
     Tests: tests/button_art_test.cpp (round trip, exact size), tests/input/button_tour.txt with
     each `--hid_virtual_pad` (folder and disc image), vpad_buttons (the menu row). Not seen in
     play yet: the gamebreaker prompt (it never showed in a 6.7 min match with the meter full).
+30. **2026-12-11, PC SETTINGS in the game's own menus (native screen).** The owner asked for the
+    settings in the game as a native port has them, with the game's own look and animations; the
+    in-game ImGui overlay (F1 / Esc / Start + Back, `options_menu_open`, `pause_in_options_menu`)
+    is gone, the pre-game launcher stays. The menus are EA Apt movies in fe.big: movie data
+    (timeline, SWF-numbered bytecode, arrays) + a constant file (8-byte {type, value} table;
+    1 string, 3 undefined, 4 register, 5 bool, 6 float, 7 int, 8 pool string).
+    `src/fifastreet3_menu_script.cpp` reads a script into a list, drops the debug traces (room for
+    new code), inserts code and writes it back; the exact-fit repack and read filter are the
+    button pictures' (NOTES 29, `fifastreet3_menu_data.cpp`). Four movies: MainMenu, 67_pauseMenu,
+    30_gameSettings (from the main menu) and 69_gameSettings (in game).
+    - **Entries.** Main menu: a last row `{PC_SETTINGS, ltxt(PC_SETTINGS_HELP), ltxt,
+      PC_SETTINGS_MODE}` whose screen is the GAME SETTINGS one. Pause menu: btn6 = PC SETTINGS,
+      QUIT becomes btn7 at its old place, the other rows move up 30 px; btn6 calls a new root
+      function `openPcSettings` (ltxt(PC_SETTINGS_MODE), the select sound, then
+      `gSM.changeMainScreen(SCREEN.PLAYNOW.GAME_SETTINGS, true)`). The screen change must be the
+      last thing a button's function does: a wrapper that called the game's own handler after
+      it read freed data ("bad(" at guest 0x62616428).
+    - **The screen.** GAME SETTINGS is data-driven (SETTING_ENUMS / LABELS / HELPTEXT /
+      TOGGLE_STRINGS / TOGGLE_VALUES / PAGETOGGLE_LABELS). New root code: PC_MODE =
+      ltxt("PCS_OPEN") != "" (non-empty only after PC_SETTINGS_MODE was looked up); in PC mode
+      the title key, page names (PCS_PAGES), page starts (PCS_PAGE_START), labels and help
+      (PCS_LABELS / PCS_HELPS, "|"-joined) and each row's choices (PCS_CHOICES<i>) come from the
+      port, enums are 1000 + i. changePage takes its range from PAGE_START (the console's has two
+      pages hard-wired), in game sets CONTROLS_SPACING 64 (six rows fit the shorter panel;
+      m_bInGameVersion is only known once the screen starts), Y = restore defaults (help bar
+      item, ticker asks first, second press within 4 s restores), onScreenExit saves
+      (ltxt(PCS_CLOSE)). Values: the game's GetSetting / SetSetting natives (impls sub_821CB2A0 /
+      sub_821CB308) are hooked, ids >= 1000 go to `fifastreet3_pc_settings.cpp`, which talks to
+      the SDK's SettingsModel (the launcher's rows and Choose()) on the UI thread. ltxt is
+      FS3_Localization.LocalizeString (sub_821C8900), hooked for the PC_SETTINGS* / PCS_* keys.
+    - **Constant ids must stay 0..N-1 in walk order.** On load the game (sub_8232E198) turns each
+      Push / ConstantPool id list into value pointers; on unload it writes the ids back with a
+      running counter in the same walk (root frames, then sprite characters). Every original
+      movie has exactly one table entry per slot in that order. A patch that shares or reorders
+      ids works the first time and reads the wrong constants after the menu is loaded again: the
+      pause menu's GAME SETTINGS crashed (call to 0x0) leaving it after a page change. Fix:
+      `Movie::Renumber()` walks all code after patching and writes a fresh table in walk order.
+    - Pretend pad: SDL's virtual trigger axis is -32768..32767; the SDK sent 0..32767, so a
+      trigger at rest read half pressed and LT / RT never fired (`virtual_pad.cpp` fixed).
+    - Sizes (packed, must equal the original): 30_gameSettings 28532 of 28615 (tight),
+      69_gameSettings 194092 of 208585, pause 202800 of 216084, main 29788 of 31532.
+    - Tests: tests/input/pc_settings.txt (main menu entry, a value, every page, Y twice, B, open
+      again, then the pause entry in a match, a page, back, the match goes on; --hid_virtual_pad),
+      vpad_controls / vpad_buttons / vpad_haptics (CONTROLLER / AUDIO pages with a pretend
+      DualSense; the light bar follows at once), button_art_test (all four movies patch and fit).
+      The pause menu's GAME SETTINGS opened, paged and left 4 times without a crash after
+      Renumber (it crashed nearly every time before). `pc_settings_entry = false` gives the
+      console's menus. The game's own GAME SETTINGS keeps its music / effects / speech levels.
 
 ## Test loop
 
@@ -755,8 +804,8 @@ audio check by ear, saves reloaded, 2-player.
 - Pretend controller: `-GameArgs @('--hid_virtual_pad=dualsense')` (or xbox360, xboxone,
   dualshock4, switchpro): scripts press it like a real pad (menus too), `[vpad]` lines show what it
   is sent. Commands work with `set` (e.g. `set hid_test_rumble 1`).
-- In-game menu in scripts: `set options_menu_open true`, `set options_menu_tab N`,
-  `set launcher_autoplay_ms N` (closes it after N ms).
+- PC SETTINGS in scripts: from the main menu `press UP` (its last row) and `press A`; pages with
+  `trigger R 1.0 150` / `trigger L 1.0 150` (needs --hid_virtual_pad); `press B` saves and leaves.
 
 ## Tried and wrong
 

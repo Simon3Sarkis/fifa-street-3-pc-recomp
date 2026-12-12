@@ -13,6 +13,7 @@
 #include <set>
 #include <tuple>
 #include <vector>
+#include <cstdio>
 #include <cstring>
 #include <cmath>
 #include <cctype>
@@ -29,6 +30,9 @@
 // Generated declarations and the REX_LOAD/STORE and indirect-call macros used by hooks that
 // reproduce recompiled code.
 #include "generated/default/fifastreet3_init.h"
+
+#include "fifastreet3_menu_script.h"
+#include "fifastreet3_pc_settings.h"
 
 #if defined(_WIN32)
 #include <windows.h>
@@ -973,4 +977,78 @@ REX_HOOK_RAW(sub_82506F88) {
     StoreFloat(base, dst + 20, sy * k);
     StoreFloat(base, dst + 52, k);
   }
+}
+
+// The menu scripts' natives: sub_821BEAF8(n) is the script call's argument n as a C string,
+// sub_8231DB18(n) the argument itself and sub_82320C80 its number; sub_821BEBA0 makes the
+// returned script string from an EA string object {allocator, characters}, sub_821BEB50 returns
+// an empty one. The PC SETTINGS entries and screen ask through them (fifastreet3_pc_settings.h).
+namespace {
+
+// Returns `text` to the script (the object and its characters on the guest stack; the callee
+// copies them).
+void ReturnScriptString(PPCContext& ctx, uint8_t* base, PPCRegister r1, const std::string& text) {
+  // The frame holds the text (a few KB at most: all of PC SETTINGS' help lines).
+  constexpr uint32_t kObject = 96, kText = 112;
+  const uint32_t frame = std::min<uint32_t>((kText + uint32_t(text.size()) + 1 + 15) & ~15u, 16384);
+  ctx.r1.u64 = r1.u32 - frame;
+  REX_STORE_U32(ctx.r1.u32, r1.u32);
+  const uint32_t object = ctx.r1.u32 + kObject, characters = ctx.r1.u32 + kText;
+  std::snprintf(reinterpret_cast<char*>(base + characters), frame - kText, "%s", text.c_str());
+  REX_STORE_U32(object, 0);
+  REX_STORE_U32(object + 4, characters);
+  ctx.r3.u64 = object;
+  sub_821BEBA0(ctx, base);
+  ctx.r1 = r1;
+}
+
+// Argument n of the current script call as a number.
+int32_t ScriptNumber(PPCContext& ctx, uint8_t* base, uint32_t n) {
+  ctx.r3.u64 = n;
+  sub_8231DB18(ctx, base);
+  sub_82320C80(ctx, base);
+  return int32_t(ctx.r3.u32);
+}
+
+}  // namespace
+
+// sub_821C8900: FS3_Localization.LocalizeString, `ltxt(key)`.
+REX_HOOK_RAW(sub_821C8900) {
+  const auto r1 = ctx.r1, r3 = ctx.r3, r4 = ctx.r4, r5 = ctx.r5;
+  ctx.r3.u64 = 0;
+  sub_821BEAF8(ctx, base);
+  const auto text = fs3::PcSettingsText(reinterpret_cast<const char*>(base + ctx.r3.u32));
+  if (!text) {
+    ctx.r3 = r3, ctx.r4 = r4, ctx.r5 = r5;
+    __imp__sub_821C8900(ctx, base);
+    return;
+  }
+  ReturnScriptString(ctx, base, r1, *text);
+}
+
+// sub_821CB2A0: FS3_Profile.GetSetting(id); the PC screen's ids are the port's.
+REX_HOOK_RAW(sub_821CB2A0) {
+  const auto r1 = ctx.r1, r3 = ctx.r3, r4 = ctx.r4, r5 = ctx.r5;
+  const int32_t id = ScriptNumber(ctx, base, 0);
+  if (id < fs3::kFirstPcSetting) {
+    ctx.r3 = r3, ctx.r4 = r4, ctx.r5 = r5;
+    __imp__sub_821CB2A0(ctx, base);
+    return;
+  }
+  ReturnScriptString(ctx, base, r1, fs3::PcSettingsGet(id));
+}
+
+// sub_821CB308: FS3_Profile.SetSetting(id, value).
+REX_HOOK_RAW(sub_821CB308) {
+  const auto r3 = ctx.r3, r4 = ctx.r4, r5 = ctx.r5;
+  const int32_t id = ScriptNumber(ctx, base, 0);
+  if (id < fs3::kFirstPcSetting) {
+    ctx.r3 = r3, ctx.r4 = r4, ctx.r5 = r5;
+    __imp__sub_821CB308(ctx, base);
+    return;
+  }
+  ctx.r3.u64 = 1;
+  sub_821BEAF8(ctx, base);
+  fs3::PcSettingsSet(id, reinterpret_cast<const char*>(base + ctx.r3.u32));
+  sub_821BEB50(ctx, base);
 }

@@ -1,0 +1,72 @@
+# PC SETTINGS in the game's own menus: the main menu's last row, then the pause menu's seventh.
+# Each opens the game's GAME SETTINGS screen with the port's settings: change a value, turn the
+# pages with RT / LT, restore the defaults with Y (twice), leave with B, open it again (a menu
+# loaded a second time), and the game carries on.
+# Use -Save work\saves\fresh_profile, --hid_virtual_pad=xbox360 and --present_capture_interval_ms=1000.
+0      log boot
++24000 press START 150
++3000  press START 150
++1500  press UP 120
++700   snap s01_row
++300   press A 150
++2500  snap s02_display
++300   press DOWN 120
++300   press DOWN 120
++300   press DOWN 120
++300   press DOWN 120
++300   press DOWN 120
++600   snap s03_fps_row
++300   press RIGHT 120
++1500  snap s04_fps_on
++300   trigger R 255 150
++1500  snap s05_graphics
++300   trigger R 255 150
++1500  snap s06_audio
++300   trigger R 255 150
++1500  snap s07_controller
++300   trigger R 255 150
++1500  snap s08_updates
++300   trigger L 255 150
++1000  trigger L 255 150
++1000  trigger L 255 150
++1000  trigger L 255 150
++1500  snap s09_display_again
++300   press Y 150
++1000  snap s10_defaults_ask
++300   press Y 150
++1500  snap s11_defaults_done
++300   press B 150
++2500  snap s12_back
++300   press A 150
++2500  snap s12b_reopen
++300   trigger R 255 150
++1500  snap s12c_reopen_page
++300   press B 150
++2500  snap s12d_back_again
++300   press UP 120
++700   snap s13_moves
++300   press DOWN 120
++300   press DOWN 120
++700   press A 150
++4500  press A 150
++4500  press A 150
++5000  press A 150
++7000  press B 150
++1500  press UP 150
++800   press A 150
++4000  press START 150
++1500  snap s14_pause
++300   press UP 120
++300   press UP 120
++700   snap s15_pause_row
++300   press A 150
++3000  snap s16_pause_open
++300   trigger R 255 150
++1500  snap s17_pause_graphics
++300   press B 150
++2500  snap s18_pause_back
++300   press DOWN 120
++700   snap s19_quit_row
++300   press START 150
++2000  snap s20_resumed
++500   quit

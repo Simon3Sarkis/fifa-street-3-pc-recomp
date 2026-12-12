@@ -1,0 +1,47 @@
+// fifastreet3 - PC SETTINGS in the game's own menus: an entry in the main and pause menus that
+// opens the game's GAME SETTINGS screen with the port's settings (fifastreet3_pc_settings.h).
+//
+// The menus are scripted movies (EA's "Apt") in the game's menu archive. This edits the player's
+// own data while the game reads it, as the button pictures do: the files on disk stay as they
+// are and no game data is in this project.
+
+#pragma once
+
+#include <cstdint>
+#include <span>
+#include <string_view>
+#include <vector>
+
+namespace rex::filesystem {
+class VirtualFileSystem;
+}
+
+namespace fs3 {
+
+// The fe.big entries changed: main menu, pause menu, GAME SETTINGS (from each).
+inline constexpr std::string_view kMenuMovies[] = {
+    "data/fe/MainMenu.big", "data/fe/67_pauseMenu.big", "data/fe/30_gameSettings.big",
+    "data/fe/69_gameSettings.big"};
+
+// Text keys the new entries use; the game looks them up like its own (its LocalizeString), and
+// the port answers. Looking up kPcSettingsModeKey is how the menus say "the entry was chosen":
+// the GAME SETTINGS screen opened next is the PC one.
+inline constexpr std::string_view kPcSettingsKey = "PC_SETTINGS";
+inline constexpr std::string_view kPcSettingsHelpKey = "PC_SETTINGS_HELP";
+inline constexpr std::string_view kPcSettingsModeKey = "PC_SETTINGS_MODE";
+
+// One entry's data (RefPack) with the new menu entry, repacked into exactly `packed.size()`
+// bytes. Empty if the data isn't the expected one or it doesn't fit (the game's own stays).
+std::vector<uint8_t> PatchMenuMovie(std::string_view name, std::span<const uint8_t> packed);
+
+// The fifastreet3_menu_script.cpp line of the check that stopped the last failed PatchMenuMovie
+// (0: none), for the log.
+extern int g_menu_fail_line;
+
+// In fifastreet3_menu_data.cpp:
+// Sets the game up to read its menu archive with the button pictures of the player's controller
+// (cvar button_pictures) and the PC SETTINGS entries (cvar pc_settings_entry). Call before the
+// game runs (OnPreLaunchModule).
+void InstallMenuChanges(rex::filesystem::VirtualFileSystem* vfs);
+
+}  // namespace fs3

@@ -33,9 +33,11 @@ endif()
 set(FS3_SOURCES
     src/main.cpp
     src/fifastreet3_button_art.cpp
-    src/fifastreet3_button_pictures.cpp
     src/fifastreet3_hooks.cpp
     src/fifastreet3_launcher.cpp
+    src/fifastreet3_menu_data.cpp
+    src/fifastreet3_menu_script.cpp
+    src/fifastreet3_pc_settings.cpp
     src/fifastreet3_shader_prep.cpp
     src/fifastreet3_update.cpp
 )

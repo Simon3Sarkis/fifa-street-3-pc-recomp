@@ -12,10 +12,6 @@
 #include <string_view>
 #include <vector>
 
-namespace rex::filesystem {
-class VirtualFileSystem;
-}
-
 namespace fs3 {
 
 enum class ButtonArt {
@@ -34,10 +30,6 @@ inline constexpr std::string_view kButtonArtMovies[] = {
 // it doesn't fit (the game's own pictures stay).
 std::vector<uint8_t> PatchButtonMovie(std::string_view name, std::span<const uint8_t> packed,
                                       ButtonArt art);
-
-// Sets the game up to read its button pictures changed (cvar button_pictures). Call before the
-// game runs (OnPreLaunchModule). In fifastreet3_button_pictures.cpp.
-void InstallButtonPictures(rex::filesystem::VirtualFileSystem* vfs);
 
 // EA RefPack (0x10FB). Empty on bad data.
 std::vector<uint8_t> RefPackDecompress(const uint8_t* data, size_t size);

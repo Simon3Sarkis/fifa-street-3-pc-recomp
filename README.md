@@ -32,19 +32,23 @@ disc image (it checks it's FIFA Street 3), shows the display settings on the gam
 the game straight in. Your saves and shader cache then live in the game's `recompdata` folder, which
 the launcher backs up (saves only).
 
-**Options** in the game: **F1**, **Esc**, or **Start + Back** together on the controller. The game
-pauses while the menu is open; tabs switch with **LB / RB** (or PgUp / PgDn). Every option's default
-is the Xbox 360 picture.
+**PC SETTINGS** in the game: the last row of the main menu and a row of the pause menu, built
+into the game's own settings screen like a native PC version (same panel, sounds and animations).
+Pages turn with **LT / RT**, left / right change a value, **Y** (twice) restores every default,
+**B** saves and goes back. Every option's default is the Xbox 360 picture; the help line says
+which ones take effect the next time the game starts.
 - **Display:** display, screen mode (windowed / borderless / exclusive), refresh rate, vsync,
   aspect ratio (16:9, auto, 16:10, 21:9, 32:9), FPS counter.
 - **Graphics:** resolution (640 x 360 for weak GPUs, 720p as on the console, 1080p, 1440p, 4K up to
   8K, sized for the aspect ratio), upscaling filter (bilinear, AMD FSR 1, AMD CAS) with sharpening, texture filtering
   (up to 16x anisotropic), anti-aliasing (FXAA), frame rate (60 as on the console, or up to your
   display's rate).
-- **Controls:** vibration strength with a Test button, trigger effects (DualSense resistance, or
-  triggers that vibrate with the game on DualSense and Xbox One / Series pads), light bar colour,
+- **Audio:** volume (on top of the game's own music, effects and speech levels in its GAME
+  SETTINGS), stereo or 5.1 surround, DualSense HD haptics.
+- **Controller:** vibration strength, trigger effects (DualSense resistance, or triggers that
+  vibrate with the game on DualSense and Xbox One / Series pads), light bar colour, stick deadzone,
   button pictures (auto, Xbox, PlayStation, Nintendo), Nintendo button layout (by position or by
-  label), stick deadzone, DualSense HD haptics.
+  label).
 - **Updates:** see Updating below.
 
 Left / right change a value, A opens its list. The mouse pointer shows only in the menus.
@@ -60,7 +64,7 @@ all over.
 
 **Controllers:** Xbox, DualSense, DualShock 4, Switch Pro / Joy-Con and most others work directly
 (SDL), Steam not needed. The game shows the buttons of your
-controller (Xbox, PlayStation or Switch; Options > Controls > Button pictures). **DualSense HD
+controller (Xbox, PlayStation or Switch; PC SETTINGS > Controller > Button pictures). **DualSense HD
 haptics** (Windows): put `renhdrum.dll` from [RenHDrum 0.7.2](https://github.com/trzz1214/RenHDrum/releases/tag/v0.7.2)
 next to `fifastreet3.exe` and turn Steam Input off for the game: the rumble plays on the voice
 coils.
@@ -74,11 +78,11 @@ TDP (a short hitch about 3 times a match in the heaviest scenes) and 99.6% at 10
 Your settings (`fifastreet3.user.toml`), saves (`userdata/`) and logs (`logs/`) stay next to the
 program; unpacking a new version over the old folder keeps them.
 
-**Updating:** with RecompLauncher, it updates the game itself. Otherwise use the **Updates** tab
-(launcher and in-game options): the game checks GitHub once at start ("Check at start", or press
-**Check now**), and nothing is downloaded until you press **Update**, which installs the new
-version over the program and offers **Restart now** (Windows; on Linux the tab links to the
-release page). Settings, saves, shader cache and logs are kept. Coming from 0.0.2 or older: unzip
+**Updating:** with RecompLauncher, it updates the game itself. Otherwise use **Updates** (the
+launcher's tab, or the PC SETTINGS page): the game checks GitHub once at start ("Check at start",
+or **Check now**), and nothing is downloaded until you pick **Update** / **Install**, which
+installs the new version over the program and offers **Restart now** (Windows; on Linux the
+launcher links to the release page). Settings, saves, shader cache and logs are kept. Coming from 0.0.2 or older: unzip
 the new version over the old folder once.
 
 FIFA Street 3 is (c) Electronic Arts. This project is not affiliated with or endorsed by EA or Microsoft.

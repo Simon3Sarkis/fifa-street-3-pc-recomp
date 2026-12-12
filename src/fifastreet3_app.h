@@ -4,7 +4,6 @@
 
 #pragma once
 
-#include <chrono>
 #include <cstdlib>
 #include <memory>
 
@@ -14,20 +13,18 @@
 #include <rex/input/input_system.h>
 #include <rex/rex_app.h>
 #include <rex/runtime.h>
-#include <rex/ui/keybinds.h>
 #include <rex/ui/presenter.h>
 #include <rex/system/interfaces/graphics.h>
 #include <rex/ui/window.h>
 #include <rex/ui/windowed_app_context.h>
 
 #include "fifastreet3_launcher.h"
-#include "fifastreet3_button_art.h"
+#include "fifastreet3_menu_script.h"
+#include "fifastreet3_pc_settings.h"
 #include "fifastreet3_shader_prep.h"
 #include "fifastreet3_update.h"
 
 REXCVAR_DECLARE(bool, launcher);
-REXCVAR_DECLARE(bool, pause_in_options_menu);
-REXCVAR_DECLARE(bool, options_menu_open);
 
 class FifaStreet3App : public rex::ReXApp {
  public:
@@ -104,6 +101,7 @@ class FifaStreet3App : public rex::ReXApp {
     options.game_path = defaults.game_data_root;
     options.settings_path = fs3::UserSettingsPath();
     options.display_font_path = rex::filesystem::GetExecutableFolder() / "fonts" / "Anton-Regular.ttf";
+    options.defaults_path = rex::filesystem::GetExecutableFolder() / "fifastreet3.toml";
     options.picker_hint =
         "Select your FIFA Street 3 disc image (.iso), read as it is, or an extracted game folder.";
     // The Updates tab: the check at start runs on its own thread, never blocking; nothing is
@@ -134,103 +132,31 @@ class FifaStreet3App : public rex::ReXApp {
     return std::nullopt;
   }
 
-  // In-game options: F1, Esc, or the controller chord (menu_chord, Start + Back in the config).
-  void OnCreateDialogs(rex::ui::ImGuiDrawer* drawer) override {
-    (void)drawer;
-    rex::ui::RegisterBind("bind_options_menu", "F1", "Open or close the options menu",
-                          [this] { ToggleOptions(); });
-    rex::ui::RegisterBind("bind_options_menu_escape", "Escape", "Open or close the options menu",
-                          [this] { ToggleOptions(); });
-  }
-
   // Before the shader cache loads: add the game's shaders from its files (no first-use stutter).
   void OnPreLaunchModule() override {
     fs3::PrepareShaders(runtime()->file_system(), runtime()->cache_root());
-    fs3::InstallButtonPictures(runtime()->file_system());
+    fs3::InstallMenuChanges(runtime()->file_system());
   }
 
   void OnPostSetup() override {
-    // No mouse pointer over the game; the options menu shows it while it is open.
+    // No mouse pointer over the game (it is played with a controller or the keyboard).
     SetPointerVisible(false);
-    if (auto* input = static_cast<rex::input::InputSystem*>(runtime()->input_system())) {
-      // Fires on the guest thread that polls input.
-      input->SetMenuChordCallback(
-          [this]() { app_context().CallInUIThread([this]() { ToggleOptions(); }); });
+    // PC SETTINGS, in the game's own menus: the settings the launcher has, used on the UI thread.
+    rex::ui::SettingsModel::Config config;
+    config.settings_path = fs3::UserSettingsPath();
+    config.defaults_path = rex::filesystem::GetExecutableFolder() / "fifastreet3.toml";
+    if (fs3::UpdateCheckOffered()) {
+      config.update_check_cvar = "update_check";
     }
-    // Scripted tests open the menu with `set options_menu_open true`: a Start + Back press would
-    // also reach the game (Start pauses a match).
-    rex::cvar::RegisterChangeCallback("options_menu_open", [this](std::string_view,
-                                                                  std::string_view) {
-      app_context().CallInUIThread([this]() {
-        if (REXCVAR_GET(options_menu_open) != (options_ != nullptr)) {
-          last_toggle_ = {};
-          ToggleOptions();
-        }
-      });
+    config.in_game = true;
+    settings_ = std::make_unique<rex::ui::SettingsModel>(window(), std::move(config));
+    fs3::SetPcSettingsModel(settings_.get(), [this](std::function<void()> task) {
+      app_context().CallInUIThreadDeferred(std::move(task));
     });
   }
 
  private:
-  // UI thread. Only once the game runs (the launcher has its own buttons).
-  void ToggleOptions() {
-    if (launcher_ || !runtime()) {
-      return;
-    }
-    // One press can reach here twice (the menu's own Start + Back and the input system's chord,
-    // or a held key): ignore toggles right after the last one.
-    const auto now = std::chrono::steady_clock::now();
-    if (now - last_toggle_ < std::chrono::milliseconds(400)) {
-      return;
-    }
-    last_toggle_ = now;
-    if (options_) {
-      CloseOptions();
-      return;
-    }
-    const bool pause = REXCVAR_GET(pause_in_options_menu);
-    rex::ui::LauncherDialog::Options options;
-    options.title = "Options";
-    options.subtitle = "FIFA Street 3  |  0.0.5 barebone port";
-    options.settings_path = fs3::UserSettingsPath();
-    options.in_game = true;
-    options.display_font_path = rex::filesystem::GetExecutableFolder() / "fonts" / "Anton-Regular.ttf";
-    options.update_notice = fs3::Updater();
-    if (fs3::UpdateCheckOffered()) {
-      options.update_check_cvar = "update_check";
-    }
-    options.in_game_note = pause ? "The game is paused while this menu is open."
-                                 : "The game keeps running while this menu is open.";
-    auto back = [this](const std::filesystem::path&) {
-      app_context().CallInUIThreadDeferred([this]() { CloseOptions(); });
-    };
-    auto quit = [this]() {
-      app_context().CallInUIThreadDeferred([this]() {
-        CloseOptions();
-        if (window()) {
-          window()->RequestClose();
-        }
-      });
-    };
-    options_ = std::make_unique<rex::ui::LauncherDialog>(imgui_drawer(), window(),
-                                                         std::move(options), nullptr,
-                                                         std::move(back), std::move(quit));
-    SetGuestInputBlocked(true);
-    if (pause) {
-      runtime()->SetGuestPaused(true);
-    }
-    REXCVAR_SET(options_menu_open, true);
-    REXLOG_INFO("Options menu opened (guest frames so far: {})", GuestFrameCount());
-    SetPointerVisible(true);
-  }
-
-  // Frames the game has presented (counted while the FPS counter or debug overlay is on, else 0).
-  uint64_t GuestFrameCount() const {
-    auto* graphics = runtime() ? runtime()->graphics_system() : nullptr;
-    auto* presenter = graphics ? graphics->presenter() : nullptr;
-    return presenter ? presenter->GetGuestFrameStats().frame_count : 0;
-  }
-
-  // The mouse pointer over the game window: shown in the menus only.
+  // The mouse pointer over the game window.
   void SetPointerVisible(bool visible) {
     if (auto* w = window()) {
       w->SetCursorVisibility(visible ? rex::ui::Window::CursorVisibility::kVisible
@@ -238,26 +164,9 @@ class FifaStreet3App : public rex::ReXApp {
     }
   }
 
-  void CloseOptions() {
-    if (options_) {
-      REXLOG_INFO("Options menu closed (guest frames so far: {})", GuestFrameCount());
-      last_toggle_ = std::chrono::steady_clock::now();
-    }
-    options_.reset();
-    SetPointerVisible(false);
-    REXCVAR_SET(options_menu_open, false);
-    // The button that closed the menu (A, B, Start + Back) must not reach the game.
-    if (auto* input =
-            runtime() ? static_cast<rex::input::InputSystem*>(runtime()->input_system()) : nullptr) {
-      input->IgnoreButtonsHeldNow();
-    }
-    if (runtime()) {
-      runtime()->SetGuestPaused(false);
-    }
-    SetGuestInputBlocked(false);
-  }
-
   std::unique_ptr<rex::ui::LauncherDialog> launcher_;
-  std::unique_ptr<rex::ui::LauncherDialog> options_;
-  std::chrono::steady_clock::time_point last_toggle_{};
+  std::unique_ptr<rex::ui::SettingsModel> settings_;
+
+ public:
+  ~FifaStreet3App() override { fs3::SetPcSettingsModel(nullptr, {}); }
 };

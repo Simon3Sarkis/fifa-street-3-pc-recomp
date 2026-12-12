@@ -1,4 +1,4 @@
-# Controls tab + rumble paths with the pretend controller: run with --hid_virtual_pad=dualsense
+# PC SETTINGS' CONTROLLER page + rumble paths with the pretend controller: run with --hid_virtual_pad=dualsense
 # (or xboxone, switchpro, dualshock4) --hid_log_rumble=true --present_capture_interval_ms=1000.
 # Read the [vpad] lines: light bar, trigger effects, rumble as the controller gets them.
 # Use -Save work\saves\fresh_profile.
@@ -9,27 +9,21 @@
 +0     log phase: main menu
 +0     set hid_trigger_effect rumble
 +0     set hid_light_bar FF1010
-+0     set options_menu_tab 2
-+0     set options_menu_open true
-+2500  log phase: controls tab
-+0     press UP 120     # up to the tab bar, whatever row has focus
-+400   press UP 120
-+400   press UP 120
-+400   press UP 120
-+400   press UP 120
-+400   press UP 120
-+400   press UP 120
-+400   press UP 120
-+600   press DOWN 120   # vibration
-+600   press DOWN 120   # trigger effects
++0     press UP 120     # PC SETTINGS
++700   press A 150
++2500  trigger R 1.0 150   # GRAPHICS
++1200  trigger R 1.0 150   # AUDIO
++1200  trigger R 1.0 150   # CONTROLLER
++1500  log phase: controller page
++0     press DOWN 120   # trigger effects
 +600   press DOWN 120   # light bar
-+600   press A 150      # open the list (on Red)
-+1200  press DOWN 120   # Blue
-+600   press A 150
++600   press RIGHT 120  # the next colours
++600   press RIGHT 120
 +1500  log phase: light bar picked
 +0     press B 150
-+1500  log phase: menu closed
-+1000  press A 150   # PLAY NOW
++2500  log phase: menu closed
++0     press DOWN 120   # PLAY NOW (PC SETTINGS is the last row)
++800   press A 150   # PLAY NOW
 +6000  press A 150   # select teams
 +5000  press A 150   # line-ups
 +5000  press A 150   # match settings: start

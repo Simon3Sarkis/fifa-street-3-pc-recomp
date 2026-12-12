@@ -1,9 +1,11 @@
 // fifastreet3 - hands the game its menu archive with the button pictures of the player's
-// controller (the pictures themselves: fifastreet3_button_art.cpp). Nothing is written to disk.
+// controller (fifastreet3_button_art.cpp) and the PC SETTINGS entries in the main and pause menus
+// (fifastreet3_menu_script.cpp). Nothing is written to disk.
 
 #include <algorithm>
 #include <array>
 #include <cstring>
+#include <functional>
 #include <map>
 #include <memory>
 #include <mutex>
@@ -18,11 +20,18 @@
 #include <rex/logging.h>
 
 #include "fifastreet3_button_art.h"
+#include "fifastreet3_menu_script.h"
 
 REXCVAR_DEFINE_STRING(button_pictures, "auto", "FIFA Street 3",
                       "Button pictures in the game: auto (the first connected controller's), xbox "
                       "(original), playstation, nintendo")
     .lifecycle(rex::cvar::Lifecycle::kRequiresRestart);
+
+REXCVAR_DEFINE_BOOL(pc_settings_entry, true, "FIFA Street 3",
+                    "PC SETTINGS in the game's main menu and pause menu (false: the console's "
+                    "menus; the settings are then only in the launcher and the settings file)")
+    .lifecycle(rex::cvar::Lifecycle::kRequiresRestart);
+
 
 namespace fs3 {
 
@@ -50,13 +59,16 @@ ButtonArt WantedArt() {
   return ButtonArt::kXbox;
 }
 
-// One entry of the archive with button pictures.
+
+// One entry of the archive that is changed.
 struct Movie {
   std::string name;
   size_t offset = 0;
+  bool menu = false;            // gets a PC SETTINGS entry; else it has button pictures
   std::vector<uint8_t> packed;  // the game's own
   std::mutex mutex;
   std::map<ButtonArt, std::vector<uint8_t>> patched;  // empty = use the game's own
+  // (A menu has one version, under kPlayStation.)
   // What this pass over the entry gets; chosen when its start is read, so that one load never
   // mixes two versions.
   ButtonArt serving = ButtonArt::kXbox;
@@ -64,14 +76,16 @@ struct Movie {
   const std::vector<uint8_t>& Patched(ButtonArt art) {  // under the mutex
     auto it = patched.find(art);
     if (it == patched.end()) {
-      it = patched.emplace(art, PatchButtonMovie(name, packed, art)).first;
+      it = patched.emplace(art, menu ? PatchMenuMovie(name, packed)
+                                     : PatchButtonMovie(name, packed, art)).first;
     }
     return it->second;
   }
+  ButtonArt Wanted() const { return menu ? ButtonArt::kPlayStation : WantedArt(); }
 };
 
 struct Archive {
-  std::array<Movie, std::size(kButtonArtMovies)> movies;
+  std::array<Movie, std::size(kButtonArtMovies) + std::size(kMenuMovies)> movies;
 
   void Filter(size_t offset, std::span<uint8_t> data) {
     for (Movie& movie : movies) {
@@ -82,9 +96,10 @@ struct Archive {
       }
       std::lock_guard lock(movie.mutex);
       if (from == movie.offset) {
-        const ButtonArt art = WantedArt();
-        if (art != movie.serving) {
-          REXLOG_INFO("button pictures: {} read with set {}", movie.name, int(art));
+        const ButtonArt art = movie.Wanted();
+        if (art != movie.serving && !movie.Patched(art).empty()) {
+          REXLOG_INFO("menu data: {} read {} {}", movie.name,
+                      movie.menu ? "with PC SETTINGS, version" : "with button set", int(art));
         }
         movie.serving = art;
       }
@@ -102,8 +117,10 @@ struct Archive {
 
 }  // namespace
 
-void InstallButtonPictures(rex::filesystem::VirtualFileSystem* vfs) {
-  if (!vfs || REXCVAR_GET(button_pictures) == "xbox") {
+void InstallMenuChanges(rex::filesystem::VirtualFileSystem* vfs) {
+  const bool pictures = REXCVAR_GET(button_pictures) != "xbox";
+  const bool entry_wanted = REXCVAR_GET(pc_settings_entry);
+  if (!vfs || (!pictures && !entry_wanted)) {
     return;
   }
   rex::filesystem::Entry* entry = vfs->ResolvePath(kArchive);
@@ -134,11 +151,14 @@ void InstallButtonPictures(rex::filesystem::VirtualFileSystem* vfs) {
       const auto* name = reinterpret_cast<const char*>(header.data() + p);
       const size_t length = strnlen(name, header.size() - p);
       p += length + 1;
-      for (size_t m = 0; m < std::size(kButtonArtMovies); ++m) {
+      for (size_t m = 0; m < archive->movies.size(); ++m) {
         Movie& movie = archive->movies[m];
-        if (std::string_view(name, length) == kButtonArtMovies[m] && movie.packed.empty() &&
-            size < (4u << 20)) {
-          movie.name = std::string(kButtonArtMovies[m]);
+        movie.menu = m >= std::size(kButtonArtMovies);
+        const std::string_view wanted =
+            movie.menu ? kMenuMovies[m - std::size(kButtonArtMovies)] : kButtonArtMovies[m];
+        if ((movie.menu ? entry_wanted : pictures) && std::string_view(name, length) == wanted &&
+            movie.packed.empty() && size < (4u << 20)) {
+          movie.name = std::string(wanted);
           movie.offset = offset;
           movie.packed = read(offset, size);
           found += !movie.packed.empty();
@@ -148,22 +168,26 @@ void InstallButtonPictures(rex::filesystem::VirtualFileSystem* vfs) {
   }
   file->Destroy();
   if (!found) {
-    REXLOG_WARN("button pictures: data/fe/fe.big is not as expected, the game's own stay");
+    REXLOG_WARN("menu data: data/fe/fe.big is not as expected, the game's own stay");
     return;
   }
   entry->SetReadFilter(
       [archive](size_t offset, std::span<uint8_t> data) { archive->Filter(offset, data); });
-  // Draw and pack this controller's set now, so that the game doesn't wait for it later.
-  std::thread([archive, art = WantedArt()]() {
-    if (art == ButtonArt::kXbox) {
-      return;
-    }
+  // Make the changes now (this controller's pictures), so that the game doesn't wait later.
+  std::thread([archive]() {
     for (Movie& movie : archive->movies) {
-      if (!movie.packed.empty()) {
+      const ButtonArt art = movie.Wanted();
+      if (!movie.packed.empty() && art != ButtonArt::kXbox) {
         std::lock_guard lock(movie.mutex);
+        g_menu_fail_line = 0;
         const bool ok = !movie.Patched(art).empty();
-        REXLOG_INFO("button pictures: {} set {}: {}", movie.name, int(art),
-                    ok ? "ready" : "unchanged");
+        if (ok || !movie.menu) {
+          REXLOG_INFO("menu data: {} version {}: {}", movie.name, int(art),
+                      ok ? "ready" : "unchanged");
+        } else {
+          REXLOG_WARN("menu data: {}: unchanged (fifastreet3_menu_script.cpp line {})", movie.name,
+                      g_menu_fail_line);
+        }
       }
     }
   }).detach();

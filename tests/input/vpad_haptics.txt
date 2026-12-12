@@ -1,28 +1,19 @@
 # HD haptics setup with the pretend DualSense (--hid_virtual_pad=dualsense
 # --hid_haptics_test_virtual=true): without renhdrum.dll the status says so and rumble stays
-# standard (the [vpad] rumble lines). Opens the Controls tab for a picture of the status.
+# standard (the [vpad] rumble lines). Shows PC SETTINGS' AUDIO page (its DualSense haptics row).
 # Run with --present_capture_interval_ms=1000. Use -Save work\saves\fresh_profile.
 0      log boot
 +24000 press START 150
 +3000  press START 150
 +1500  log phase: test rumble
 +0     set hid_test_rumble 1
-+1500  set options_menu_tab 2
-+0     set options_menu_open true
-+2000  press UP 120
-+400   press UP 120
-+400   press UP 120
-+400   press UP 120
-+400   press UP 120
-+400   press UP 120
-+400   press UP 120
-+400   press UP 120
-+600   press DOWN 120
-+400   press DOWN 120
-+400   press DOWN 120
-+400   press DOWN 120
-+400   press DOWN 120
-+400   press DOWN 120   # DualSense HD haptics row
++1500  press UP 120     # PC SETTINGS
++700   press A 150
++2500  trigger R 1.0 150   # GRAPHICS
++1200  trigger R 1.0 150   # AUDIO
++1200  press DOWN 120
++400   press DOWN 120   # DualSense haptics row
 +2500  log phase: done
-+0     press B 150
++0     snap audio_page
++300   press B 150
 +1000  quit
