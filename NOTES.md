@@ -675,9 +675,10 @@ audio check by ear, saves reloaded, 2-player.
     budgets for 1080p; the second gets no memory (VdSwap front buffer 0, garbage packets, crash).
     Growing its physical pool (0xE3028C8 bytes) by 16-64 MB did not help: the area is fixed inside it.
     The 1920 x 1080-pixel cap stays; 720p x render scale 2 gives 3408 x 1440 at 21:9.
+    (Entry 32: full-size 1080p by drawing 540 or 720 lines at a higher scale.)
     Soak bursts (PARITY Stability) were outside the game: a driver stall in vkQueueSubmit and a
     swapchain made outdated by Windows. 32:9: the stadium model's edge shows in ~1 frame in 24 when
-    the camera is near a corner (the console never showed that far); not changed.
+    the camera is near a corner (the console never showed that far); fixed in entry 32.
 
 28. **2026-12-11, resolution list, controllers, Controls tab (Odyssey's methods).** The menu's
     "game resolution" + "render scale" pair read as "capped at 1080p"; it is one Resolution list
@@ -837,6 +838,33 @@ audio check by ear, saves reloaded, 2-player.
     - At 144 in busy scenes the GPU command thread has no idle time left (130-143 FPS): that is
       load, not pacing. Measure with tests/input/perf_match.txt; one run in six read 121 for no
       reason found, so repeat before believing a drop.
+
+32. **2026-12-12, three known issues fixed: even 60 on 144 / 165 Hz, full-size wide 1080p, the stadium
+    edge at 32:9.**
+    - **Automatic frame rate** (SDK cvar `frame_rate_even`, on in the runtime toml; the new default in
+      the Frame rate lists): with 60 asked on a display that isn't a multiple of 60 Hz, the rate is
+      the display's lowest whole fraction above 60 (72 on 144 Hz, 82.5 on 165, 75 on 75, 70 on 280).
+      Not with Variable refresh (60 is even there) nor under gamescope. A saved 60 from 0.1.2 and
+      earlier becomes Automatic (no `frame_rate_even` key); any other saved rate stays.
+      144 Hz: 597-599 of 600 frames on 2 refreshes (60 before: 361 on 2, 239 on 3); game speed 100.2%.
+    - **Tried and dropped: switching the display to 120 Hz.** On a G-Sync compatible 144 Hz display
+      Windows 11 only pretends: EnumDisplaySettings and DWM say 120, the vblank events stay at 144/s
+      (QueryDisplayConfig with QDC_VIRTUAL_REFRESH_RATE_AWARE says 144 too).
+    - **Wide 1080p** (`fs3::PlanRenderSize`): shapes whose 1080-line picture has more pixels than
+      1920 x 1080 are drawn at 540 or 720 lines with the GPU scale raised to match
+      (`draw_resolution_scale_override`): 21:9 1080p = 1280 x 540 x 2 = 2560 x 1080, 2160 lines =
+      720 x 3. The old cap stays in the aspect hook as a safety net.
+    - **Stadium edge** (`fs3_fill_empty_sky`): the arenas' skies have no lower half and (but for Oil
+      Rig) no side behind the camera, and the scene target is cleared to black (sub_821F16A8). At
+      32:9 play shows that black only at Samba's right end (bearing 48-60 degrees); goal replays in
+      five more arenas. In shapes wider than 16:9 the clear colour is the arena's sky colour near the
+      horizon (arena name at 0x8269D538). 16:9 is untouched. Only while an arena was drawn in the
+      last frame (3D view set and 60+ constant uploads), so menus and the black moments around a goal
+      replay stay black; at a cut, one frame can show the sky colour instead of black.
+    - The frame's view: sub_82277268 (r3 +0x3B0 position, +0x3C0 direction, +0x3E0 field of view /
+      near / far). **Place the camera** with `set fs3_debug_view x,y,z,yaw,pitch` in a script: the way
+      to check corners without playing there (play: x -15.6..14, y 6, z 15..24, yaw +-25, pitch -15).
+      `fs3_debug_motion_trace` writes the view (V) and target clears (K).
 
 ## Test loop
 

@@ -20,6 +20,12 @@ vsync = true
 # pacing 99.8-100%. Not under Wine / Proton; Linux keeps the timer.
 vblank_from_display = true
 
+# The default frame rate, "Automatic": 60 as on the console, unless the display's refresh rate isn't a
+# multiple of 60. There 60 FPS shows frames for 2 and 3 refreshes in turn (144 Hz), so the game draws
+# at the display's lowest whole fraction above 60 (72 on 144 Hz, 82.5 on 165 Hz). Game speed stays.
+# Switching the display to 120 Hz instead was tried: on a G-Sync display Windows 11 only pretends.
+frame_rate_even = true
+
 # Renderer: Vulkan, host render targets. Checked against Xbox 360 footage (youtube 2hWaR0zAdfk and
 # other IGN clips): Vulkan draws the player/fence/ball shadows and the correct player shading on both
 # render-target paths (D3D12 washes the players out; an earlier note that Vulkan host RTs lose the

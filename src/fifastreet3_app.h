@@ -26,6 +26,10 @@
 
 REXCVAR_DECLARE(bool, launcher);
 
+namespace fs3 {
+void PlanRenderSize();  // fifastreet3_hooks.cpp
+}
+
 class FifaStreet3App : public rex::ReXApp {
  public:
   using rex::ReXApp::ReXApp;
@@ -93,11 +97,12 @@ class FifaStreet3App : public rex::ReXApp {
       const rex::PathConfig& defaults, std::function<void(rex::PathConfig)> resume) override {
     const bool game_ok = fs3::CheckGame(defaults.game_data_root).ok;
     if (fs3::IsScriptedRun() || (game_ok && !REXCVAR_GET(launcher)) || !imgui_drawer()) {
+      fs3::PlanRenderSize();
       return defaults;
     }
     rex::ui::LauncherDialog::Options options;
     options.title = "FIFA Street 3";
-    options.subtitle = "PC port  |  0.1.2";
+    options.subtitle = "PC port  |  0.1.3";
     options.game_path = defaults.game_data_root;
     options.settings_path = fs3::UserSettingsPath();
     options.display_font_path = rex::filesystem::GetExecutableFolder() / "fonts" / "Anton-Regular.ttf";
@@ -125,6 +130,7 @@ class FifaStreet3App : public rex::ReXApp {
       // After the launcher's last frame: the runtime starts outside the UI drawer.
       app_context().CallInUIThreadDeferred([this, paths, resume]() {
         launcher_.reset();
+        fs3::PlanRenderSize();
         resume(paths);
       });
     };

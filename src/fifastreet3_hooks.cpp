@@ -8,6 +8,7 @@
 #include <cstdint>
 #include <map>
 #include <mutex>
+#include <numbers>
 #include <string>
 #include <thread>
 #include <set>
@@ -22,6 +23,7 @@
 #include <fmt/format.h>
 
 #include <rex/cvar.h>
+#include <rex/graphics/video_mode_util.h>
 #include <rex/hook.h>
 #include <rex/logging.h>
 #include <rex/thread.h>
@@ -443,6 +445,37 @@ void StoreFloat(uint8_t* base, uint32_t address, float value) {
 REXCVAR_DEFINE_BOOL(fs3_debug_no_pixel_cap, false, "FIFA Street 3/Debug",
                     "Testing: no 1920 x 1080 pixel cap on wide render sizes");
 
+// A 1080p frame of a wider or taller shape has more pixels than the game has memory for (see the
+// cap below): the game then draws 720 or 540 lines and the GPU emulation that many times more
+// (2560 x 1080 = 1280 x 540 x 2), so the picture has the full size. Before the GPU starts.
+namespace {
+uint32_t g_planned_height = 0;
+}  // namespace
+namespace fs3 {
+void PlanRenderSize() {
+  g_planned_height = 0;
+  rex::cvar::SetFlagByName("draw_resolution_scale_override", "0");
+  const double aspect = RequestedAspect();
+  int32_t width = 0, height = 0;
+  if (aspect <= 0.0 || std::abs(aspect - kStageAspect) < 0.01 || REXCVAR_GET(render_height) >= 360 ||
+      !rex::graphics::video_mode_util::TryGetResolutionPresetFromCVar(width, height) ||
+      height != 1080) {
+    return;
+  }
+  const double a = std::clamp(aspect, 1.2, 4.0);
+  const double pixels = a > kStageAspect ? 1080.0 * 1080.0 * a : 1920.0 * 1920.0 / a;
+  if (pixels <= 1920.0 * 1080.0) {
+    return;
+  }
+  const uint32_t scale = uint32_t(std::clamp(rex::cvar::Query<int32_t>("draw_resolution_scale_x"), 1, 4));
+  const uint32_t lines = 1080 * scale;
+  g_planned_height = lines % 720 == 0 ? 720 : 540;
+  rex::cvar::SetFlagByName("draw_resolution_scale_override", std::to_string(lines / g_planned_height));
+  REXLOG_INFO("fs3: {} lines in this shape drawn as {} x {}", lines, g_planned_height,
+              lines / g_planned_height);
+}
+}  // namespace fs3
+
 REX_HOOK_RAW(sub_82249600) {
   __imp__sub_82249600(ctx, base);
 #if defined(_WIN32)
@@ -456,7 +489,8 @@ REX_HOOK_RAW(sub_82249600) {
   const uint32_t width = REX_LOAD_U32(0x8269E7A4);
   const uint32_t height = REX_LOAD_U32(0x8269E7A8);
   double aspect = RequestedAspect();
-  const int32_t wanted_height = REXCVAR_GET(render_height);
+  const int32_t wanted_height =
+      g_planned_height ? int32_t(g_planned_height) : REXCVAR_GET(render_height);
   const bool lower = wanted_height >= 360 && uint32_t(wanted_height) < height;
   const bool reshape = aspect > 0.0 && std::abs(aspect - kStageAspect) >= 0.01;
   // Only from the widescreen sizes (not the 4:3 1024 x 768 one), and only a real change.
@@ -482,8 +516,7 @@ REX_HOOK_RAW(sub_82249600) {
   // of a GPU memory area it budgets for 1080p: at 2560 x 1080 the second one gets no memory
   // (VdSwap with front buffer 0, then garbage GPU packets and a crash on the way into the menus,
   // 2026-12-11). Growing the game's physical memory pool does not help (the area is a fixed part
-  // of it). A sharper ultrawide picture comes from the render scale instead (720p x 2 = 3408 x 1440
-  // at 21:9).
+  // of it). PlanRenderSize keeps 1080p sizes below it; this is the safety net.
   constexpr double kMaxPixels = 1920.0 * 1080.0;
   if (!REXCVAR_GET(fs3_debug_no_pixel_cap) && double(new_width) * double(new_height) > kMaxPixels) {
     new_height = uint32_t(std::sqrt(kMaxPixels / a) / 8.0) * 8;
@@ -910,6 +943,13 @@ long long TraceMicroseconds() {
       .count();
 }
 std::atomic<int32_t> g_trace_constants_left{0};
+
+// Whether the last frame drew an arena (fs3_fill_empty_sky): the 3D view was set (never in the
+// menus) and things were drawn (12 constant uploads in the empty frames around a goal replay, 188
+// or more with an arena).
+std::atomic<uint32_t> g_constant_uploads{0};
+std::atomic<bool> g_view_set{false};
+std::atomic<bool> g_arena_drawn{false};
 void TraceConstants(uint8_t* base, uint32_t lr, uint32_t device, uint32_t first, uint32_t count) {
   if (count < 3 || !MotionTrace() || g_trace_constants_left.load(std::memory_order_relaxed) <= 0) {
     return;
@@ -937,11 +977,168 @@ REX_HOOK_RAW(sub_821E83E0) {
 
 // sub_8250AB58: D3D Swap.
 REX_HOOK_RAW(sub_8250AB58) {
+  const uint32_t uploads = g_constant_uploads.exchange(0, std::memory_order_relaxed);
+  g_arena_drawn.store(g_view_set.exchange(false, std::memory_order_relaxed) && uploads >= 60,
+                      std::memory_order_relaxed);
   if (FILE* f = MotionTrace()) {
-    std::fprintf(f, "S %lld\n", TraceMicroseconds());
+    std::fprintf(f, "S %lld %u %d\n", TraceMicroseconds(), uploads, g_arena_drawn.load() ? 1 : 0);
     g_trace_constants_left.store(REXCVAR_GET(fs3_debug_motion_trace_constants));
   }
   __imp__sub_8250AB58(ctx, base);
+}
+
+// sub_82277268: the frame's 3D view from the camera the game chose (r3: +0x3B0 position, +0x3C0
+// target, +0x3D0 up, +0x3E0 vertical field of view in radians / near / far).
+REXCVAR_DEFINE_STRING(fs3_debug_view, "", "FIFA Street 3/Debug",
+                      "Testing: put the 3D view at x,y,z,yaw,pitch (degrees), e.g. 9,6,24,20,-15")
+    .lifecycle(rex::cvar::Lifecycle::kHotReload)
+    .debug_only();
+
+namespace {
+constexpr uint32_t kArenaName = 0x8269D538;  // "samba", "beach", ...
+
+struct SceneView {
+  // Offsets in the camera manager. The view is built from the first pair, a second matrix in the
+  // same camera from the other one (position, position to target).
+  static constexpr uint32_t kPosition = 0x3B0, kDirection = 0x3C0, kUp = 0x3D0, kFov = 0x3E0,
+                            kPosition2 = 0x430, kDirection2 = 0x440, kEnd = 0x464;
+  uint8_t* base;
+  uint32_t object;
+  uint32_t saved[(kEnd - kPosition) / 4];
+
+  SceneView(uint8_t* b, uint32_t o) : base(b), object(o) {
+    for (uint32_t i = 0; i < std::size(saved); ++i) {
+      saved[i] = REX_LOAD_U32(object + kPosition + i * 4);
+    }
+  }
+  void Restore() {
+    for (uint32_t i = 0; i < std::size(saved); ++i) {
+      REX_STORE_U32(object + kPosition + i * 4, saved[i]);
+    }
+  }
+  float Get(uint32_t offset) const {
+    const uint32_t bits = REX_LOAD_U32(object + offset);
+    float v;
+    std::memcpy(&v, &bits, 4);
+    return v;
+  }
+  void Set(uint32_t offset, float v) { StoreFloat(base, object + offset, v); }
+};
+
+void ApplyDebugView(SceneView& view) {
+  const std::string text = REXCVAR_GET(fs3_debug_view);
+  float x, y, z, yaw, pitch;
+  if (text.empty() || std::sscanf(text.c_str(), "%f,%f,%f,%f,%f", &x, &y, &z, &yaw, &pitch) != 5) {
+    return;
+  }
+  const float r = std::numbers::pi_v<float> / 180.0f;
+  const float d[3] = {std::sin(yaw * r) * std::cos(pitch * r), std::sin(pitch * r),
+                      -std::cos(yaw * r) * std::cos(pitch * r)};
+  const float p[3] = {x, y, z}, up[3] = {0, 1, 0};
+  for (uint32_t i = 0; i < 3; ++i) {
+    view.Set(SceneView::kPosition + i * 4, p[i]);
+    view.Set(SceneView::kPosition2 + i * 4, p[i]);
+    view.Set(SceneView::kDirection + i * 4, d[i]);
+    view.Set(SceneView::kDirection2 + i * 4, d[i] * 20.0f);
+    view.Set(SceneView::kUp + i * 4, up[i]);
+  }
+}
+}  // namespace
+
+// The arenas are built for the 16:9 cameras: the sky has no lower half and no side behind the camera,
+// and the game clears the picture to black, so a wide picture shows black there (32:9: at the right
+// end of Samba in play, in the goal replays of five more). In shapes wider than 16:9 the scene is
+// cleared to the arena's sky colour near the horizon instead, which reads as sky or haze. Oil Rig's
+// sky is complete. 16:9 keeps the console's black.
+REXCVAR_DEFINE_BOOL(fs3_fill_empty_sky, true, "FIFA Street 3",
+                    "Wider than 16:9: sky colour instead of black where an arena has no model");
+
+namespace {
+struct ArenaSky {
+  const char* name;
+  float r, g, b;
+};
+constexpr ArenaSky kArenaSkies[] = {
+    {"Samba", 1.0f, 1.0f, 1.0f},          {"Beach", 0.94f, 1.0f, 1.0f},
+    {"Riverside", 0.95f, 1.0f, 1.0f},     {"Mediterranean", 0.75f, 0.98f, 1.0f},
+    {"Shipyard", 0.34f, 0.34f, 0.27f},    {"Rooftop", 0.18f, 0.115f, 0.085f},
+};
+
+const ArenaSky* SkyForClear(uint8_t* base, uint32_t target, uint32_t flags) {
+  // The scene's target only: colour, depth and stencil together, as large as the picture.
+  if (flags != 7 || !g_arena_drawn.load(std::memory_order_relaxed) ||
+      REX_LOAD_U32(target + 0x1C) != REX_LOAD_U32(0x8269E7A4) ||
+      REX_LOAD_U32(target + 0x20) != REX_LOAD_U32(0x8269E7A8) || !REXCVAR_GET(fs3_fill_empty_sky)) {
+    return nullptr;
+  }
+  const uint32_t bits = REX_LOAD_U32(0x8269E7B4);
+  float aspect;
+  std::memcpy(&aspect, &bits, 4);
+  if (aspect < 1.8f) {
+    return nullptr;
+  }
+  const char* arena = reinterpret_cast<const char*>(base + kArenaName);
+  for (const ArenaSky& sky : kArenaSkies) {
+    if (std::strncmp(arena, sky.name, 128) == 0) {
+      return &sky;
+    }
+  }
+  return nullptr;
+}
+}  // namespace
+
+REXCVAR_DEFINE_STRING(fs3_debug_clear, "", "FIFA Street 3/Debug",
+                      "Testing: clear colour r,g,b of the 3D scene")
+    .lifecycle(rex::cvar::Lifecycle::kHotReload)
+    .debug_only();
+
+// sub_821F16A8: clears a render target (r3) as it is bound (r4 = 1 colour, 2 depth, 4 stencil;
+// f1-f4 = red, green, blue, alpha).
+REX_HOOK_RAW(sub_821F16A8) {
+  if (FILE* f = MotionTrace()) {
+    std::fprintf(f, "K %08X %X %g %g %g %g |", ctx.r3.u32, ctx.r4.u32, ctx.f1.f64, ctx.f2.f64,
+                 ctx.f3.f64, ctx.f4.f64);
+    for (uint32_t i = 0; i < 0x74; i += 4) {
+      std::fprintf(f, " %X", REX_LOAD_U32(ctx.r3.u32 + i));
+    }
+    std::fprintf(f, " | %08X\n", uint32_t(ctx.lr));
+  }
+  if (const ArenaSky* sky = SkyForClear(base, ctx.r3.u32, ctx.r4.u32)) {
+    ctx.f1.f64 = sky->r;
+    ctx.f2.f64 = sky->g;
+    ctx.f3.f64 = sky->b;
+  }
+  const std::string text = REXCVAR_GET(fs3_debug_clear);
+  float r, g, b;
+  if (!text.empty() && std::sscanf(text.c_str(), "%f,%f,%f", &r, &g, &b) == 3 && (ctx.r4.u32 & 1)) {
+    ctx.f1.f64 = r;
+    ctx.f2.f64 = g;
+    ctx.f3.f64 = b;
+  }
+  __imp__sub_821F16A8(ctx, base);
+}
+
+REX_HOOK_RAW(sub_82277268) {
+  SceneView view(base, ctx.r3.u32);
+  g_view_set.store(true, std::memory_order_relaxed);
+  ApplyDebugView(view);
+  if (FILE* f = MotionTrace()) {
+    static bool named = false;
+    if (!named) {
+      named = true;
+      std::fprintf(f, "ARENA %.32s\n", reinterpret_cast<const char*>(base + kArenaName));
+    }
+    std::string line = fmt::format("V {}", TraceMicroseconds());
+    for (uint32_t o = 0x3B0; o < 0x464; o += 4) {
+      const uint32_t bits = REX_LOAD_U32(ctx.r3.u32 + o);
+      float v;
+      std::memcpy(&v, &bits, 4);
+      line += fmt::format(" {:.5g}", v);
+    }
+    std::fprintf(f, "%s\n", line.c_str());
+  }
+  __imp__sub_82277268(ctx, base);
+  view.Restore();
 }
 
 // Frame pacing. Two things in the game make motion uneven when drawn frames don't all take exactly
@@ -1065,6 +1262,7 @@ REX_HOOK_RAW(sub_82506F88) {
   const uint32_t first = ctx.r4.u32;
   const uint32_t count = ctx.r6.u32;
   __imp__sub_82506F88(ctx, base);
+  g_constant_uploads.fetch_add(1, std::memory_order_relaxed);
   TraceConstants(base, lr, device, first, count);
   auto is_stage_matrix = [&]() {
     if (first != 0 || count < 4) {

@@ -1,4 +1,4 @@
-FIFA Street 3 - PC port, version 0.1.2
+FIFA Street 3 - PC port, version 0.1.3
 ======================================
 
 A native PC and Steam Deck port of the Xbox 360 FIFA Street 3, made by static recompilation
@@ -34,9 +34,10 @@ Xbox 360 picture. EXIT GAME, the last row of both menus, closes the game (it ask
   and 4K up to 8K; the sizes follow the aspect ratio), upscaling filter (bilinear, AMD FSR 1,
   AMD CAS) with sharpening, texture filtering
   (game default, 2x-16x anisotropic), anti-aliasing (off, FXAA, FXAA extreme).
-- Performance: frame rate (60 as on the console, up to 240, or matched to your display; the game
-  keeps its normal speed), frame pacing (smooth, or as on the console), display type (fixed, or
-  variable refresh: G-Sync / FreeSync / VRR), new shaders (built at once, or in the background).
+- Performance: frame rate (automatic: 60 as on the console, or the nearest rate your display shows
+  evenly; up to 240, or matched to your display; the game keeps its normal speed), frame pacing
+  (smooth, or as on the console), display type (fixed, or variable refresh: G-Sync / FreeSync /
+  VRR), new shaders (built at once, or in the background).
 - Audio: volume (on top of the game's own music, effects and speech levels in its GAME
   SETTINGS), stereo or 5.1 surround, DualSense HD haptics.
 - Controller: vibration (off, 25-200%), trigger effects (DualSense resistance, or the triggers
@@ -67,9 +68,13 @@ left, a fast buzz on the right). Without the file, standard rumble.
 Steam Deck: keep render scale at 1x. Measured on the Deck: 60 FPS with 99.9% of frames on time at a
 15 W TDP (a short hitch about 3 times a match in the heaviest scenes); 99.6% at 10 W.
 
-Not smooth? Pick a frame rate that divides your display's refresh rate evenly (Performance): 60
-or 120 at 120 Hz, 72 or 144 at 144 Hz, or Match display. With a G-Sync, FreeSync or VRR display
-choose Variable refresh, and have it switched on in the graphics driver (for borderless windows
+Frame rate: Automatic is 60, as on the console. On displays that can't show 60 evenly it is the
+nearest rate above it that they can: 72 at 144 Hz, 82.5 at 165 Hz, 75 at 75 Hz.
+
+Not smooth? Set Frame rate to Automatic or Match display (Performance), or to a rate that divides
+your display's refresh rate evenly: 60 or 120 at 120 Hz, 72 or 144 at 144 Hz. With a G-Sync,
+FreeSync or VRR display choose Variable refresh, and have it switched on in the graphics driver
+(for borderless windows
 too, or use exclusive fullscreen). If the PC can't hold the rate, pick a lower rate or a smaller
 resolution.
 
@@ -89,14 +94,6 @@ at start", on by default; or Check now). Nothing is downloaded until you pick Up
 it downloads the new version, checks it, installs it over this folder and offers Restart now.
 Windows only; on Linux the launcher links to the release page. Your settings, saves, shader cache and
 logs are kept. By hand: unzip the new version over this folder.
-
-Known issues
-------------
-- At 60 Hz, 120 Hz, 180 Hz or 240 Hz every frame stays on screen equally long (smooth 60). Other
-  rates (144 Hz, 165 Hz) can't divide 60 evenly: see "Not smooth?" above.
-- At 32:9 the edge of the stadium model can show at the far side when the camera is near a corner.
-- In wide shapes the game's 1080p mode is capped at 1920 x 1080 worth of pixels (21:9: 2192 x 928);
-  the larger sizes in the Resolution list (e.g. 3408 x 1440 at 21:9) are sharper.
 
 Source and reports: https://github.com/Simon3Sarkis/fifa-street-3-pc-recomp
 Licences: licenses\ (this port is GPL-3.0; the ReXGlue SDK is BSD-3-Clause).

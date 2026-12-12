@@ -13,7 +13,7 @@ version: crashes, picture or sound differences, slowdowns.
 **No game files are in this repository or its releases.** You need your own copy of the game; everything
 derived from it (`game/`, `generated/`, `work/`, `out/`) stays local.
 
-## Playing (release 0.1.2)
+## Playing (release 0.1.3)
 
 1. Download the [latest release](https://github.com/Simon3Sarkis/fifa-street-3-pc-recomp/releases):
    `windows-x64.zip` for Windows, `linux-x86_64.tar.gz` for Linux and the Steam Deck. Unpack it anywhere.
@@ -43,9 +43,10 @@ closes the game after the game's own Yes / No question.
 - **Graphics:** resolution (640 x 360 for weak GPUs, 720p as on the console, 1080p, 1440p, 4K up to
   8K, sized for the aspect ratio), upscaling filter (bilinear, AMD FSR 1, AMD CAS) with sharpening, texture filtering
   (up to 16x anisotropic), anti-aliasing (FXAA).
-- **Performance:** frame rate (60 as on the console, up to 240, or matched to your display), frame
-  pacing, display type (fixed, or variable refresh: G-Sync / FreeSync / VRR), how new shaders are
-  built. The launcher can also build the game's shaders before you play.
+- **Performance:** frame rate (automatic: 60 as on the console, or the nearest rate your display
+  shows evenly; up to 240, or matched to your display), frame pacing, display type (fixed, or
+  variable refresh: G-Sync / FreeSync / VRR), how new shaders are built. The launcher can
+  also build the game's shaders before you play.
 - **Audio:** volume (on top of the game's own music, effects and speech levels in its GAME
   SETTINGS), stereo or 5.1 surround, DualSense HD haptics.
 - **Controller:** vibration strength, trigger effects (DualSense resistance, or triggers that
@@ -59,9 +60,10 @@ Left / right change a value, A opens its list. The mouse pointer shows only in t
 **Wide screens:** with 16:10, 21:9 or 32:9 you see more of the pitch. In a match the score bar,
 clock and replay box sit at the screen edges; the menus stay 16:9 in the middle.
 
-**Frame rate:** 60 by default, as on the console. Higher rates run the game at its normal speed with
-more frames. Smoothest is a rate that divides your display's refresh rate evenly: 60 or 120 on
-120 Hz, 72 or 144 on 144 Hz (60 can't be even there), or **Match display**. With a G-Sync, FreeSync
+**Frame rate:** **Automatic** by default: 60 as on the console, and on displays that can't show 60
+evenly the nearest rate above it that they can (72 on 144 Hz, 82.5 on 165 Hz, 75 on 75 Hz). The game
+keeps its normal speed at any rate. For more frames pick **Match display** or a rate that divides
+your display's refresh rate (60 or 120 on 120 Hz, 72 or 144 on 144 Hz). With a G-Sync, FreeSync
 or VRR display, set Display type to Variable refresh and any rate is even. When the PC can't hold
 the rate, the frame rate drops and the motion stays even; a smaller Resolution or a lower rate
 gets it back.
@@ -134,7 +136,7 @@ settings, each with what it fixes and how it was measured.
 ```bash
 # In WSL, in the Linux build tree (sources synced from this checkout): build and package the release
 cmake --build out/build/linux-amd64-relwithdebinfo
-bash tools/make_release_linux.sh 0.1.2      # dist/fifastreet3-0.1.2-linux-x86_64.tar.gz
+bash tools/make_release_linux.sh 0.1.3      # dist/fifastreet3-0.1.3-linux-x86_64.tar.gz
 ```
 ```bash
 # From Git Bash on the PC: run a test script on the Deck over SSH (DECK=deck@<host> or tools/deck/deck.local)

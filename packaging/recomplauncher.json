@@ -449,62 +449,78 @@
     {
       "id": "frame_rate",
       "label": "Frame rate",
-      "help": "60 as on the console. Higher rates draw more frames at the game's normal speed. Smoothest: a rate that divides your display's refresh rate evenly (72 or 144 on a 144 Hz display).",
+      "help": "Automatic: 60 as on the console, or the nearest rate above it that your display shows evenly (72 on a 144 Hz display). Higher rates draw more frames at the game's normal speed.",
       "group": "Performance",
       "choices": [
         {
-          "label": "60 FPS (original)",
+          "label": "Automatic (60, or the nearest even rate)",
           "set": {
             "frame_rate_match_display": "false",
-            "video_mode_refresh_rate": "60.0"
+            "video_mode_refresh_rate": "60.0",
+            "frame_rate_even": "true"
+          }
+        },
+        {
+          "label": "60 FPS",
+          "set": {
+            "frame_rate_match_display": "false",
+            "video_mode_refresh_rate": "60.0",
+            "frame_rate_even": "false"
           }
         },
         {
           "label": "Match my display",
           "set": {
             "frame_rate_match_display": "true",
-            "video_mode_refresh_rate": "60.0"
+            "video_mode_refresh_rate": "60.0",
+            "frame_rate_even": "false"
           }
         },
         {
           "label": "72 FPS",
           "set": {
             "frame_rate_match_display": "false",
-            "video_mode_refresh_rate": "72.0"
+            "video_mode_refresh_rate": "72.0",
+            "frame_rate_even": "false"
           }
         },
         {
           "label": "120 FPS",
           "set": {
             "frame_rate_match_display": "false",
-            "video_mode_refresh_rate": "120.0"
+            "video_mode_refresh_rate": "120.0",
+            "frame_rate_even": "false"
           }
         },
         {
           "label": "144 FPS",
           "set": {
             "frame_rate_match_display": "false",
-            "video_mode_refresh_rate": "144.0"
+            "video_mode_refresh_rate": "144.0",
+            "frame_rate_even": "false"
           }
         },
         {
           "label": "165 FPS",
           "set": {
             "frame_rate_match_display": "false",
-            "video_mode_refresh_rate": "165.0"
+            "video_mode_refresh_rate": "165.0",
+            "frame_rate_even": "false"
           }
         },
         {
           "label": "240 FPS",
           "set": {
             "frame_rate_match_display": "false",
-            "video_mode_refresh_rate": "240.0"
+            "video_mode_refresh_rate": "240.0",
+            "frame_rate_even": "false"
           }
         }
       ],
       "defaults": {
         "frame_rate_match_display": "false",
-        "video_mode_refresh_rate": "60.0"
+        "video_mode_refresh_rate": "60.0",
+        "frame_rate_even": "true"
       }
     },
     {
