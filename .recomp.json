@@ -1,0 +1,31 @@
+{
+  "$schema": "https://recomp.fyi/schema/v1.json",
+  "game": "FIFA Street 3",
+  "wikidata": "Q779227",
+  "system": "Xbox 360",
+  "type": "recomp",
+  "project": "FIFA Street 3 PC port",
+  "status": "released",
+  "targets": ["Windows", "Linux", "Steam Deck"],
+  "toolchain": "ReXGlue",
+  "approach": "Static recompilation of default.xex to C++ with the ReXGlue SDK; plays from your own disc image or extracted folder",
+  "original": {
+    "region": "USA",
+    "files": [
+      { "name": "default.xex", "sha1": "3BD3F52E4091CB1FD3A900E5D249FDA6B0682970" }
+    ]
+  },
+  "launchers": [
+    { "path": "packaging/recomplauncher.json", "format": "RecompLauncher" },
+    { "path": "recomplauncher.json", "in": "release", "format": "RecompLauncher" }
+  ],
+  "maintainers": [
+    { "name": "Simon3Sarkis", "link": "https://github.com/Simon3Sarkis" }
+  ],
+  "help": [
+    "Testing with real controllers",
+    "Reports from 165 Hz and variable refresh displays",
+    "Steam Deck testing"
+  ],
+  "notes": "1:1 with the Xbox 360 version by default (16:9, 60 FPS); PC options: resolution up to 8K, 16:10 / 21:9 / 32:9, frame rate up to 240, settings inside the game's own menus, controllers with button pictures, in-app updates."
+}
