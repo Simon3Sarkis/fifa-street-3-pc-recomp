@@ -19,6 +19,7 @@
 #include <rex/ui/windowed_app_context.h>
 
 #include "fifastreet3_launcher.h"
+#include "fifastreet3_options.h"
 #include "fifastreet3_menu_script.h"
 #include "fifastreet3_pc_settings.h"
 #include "fifastreet3_shader_prep.h"
@@ -97,6 +98,7 @@ class FifaStreet3App : public rex::ReXApp {
       const rex::PathConfig& defaults, std::function<void(rex::PathConfig)> resume) override {
     const bool game_ok = fs3::CheckGame(defaults.game_data_root).ok;
     if (fs3::IsScriptedRun() || (game_ok && !REXCVAR_GET(launcher)) || !imgui_drawer()) {
+      fs3::ResolveLanguage();
       fs3::PlanRenderSize();
       return defaults;
     }
@@ -111,6 +113,7 @@ class FifaStreet3App : public rex::ReXApp {
         "Select your FIFA Street 3 disc image (.iso), read as it is, or an extracted game folder.";
     // The Updates tab: the check at start runs on its own thread, never blocking; nothing is
     // downloaded until the player presses Update.
+    options.game_options = fs3::GameOptions();
     options.update_notice = fs3::Updater();
     if (fs3::UpdateCheckOffered()) {
       options.update_check_cvar = "update_check";
@@ -130,6 +133,7 @@ class FifaStreet3App : public rex::ReXApp {
       // After the launcher's last frame: the runtime starts outside the UI drawer.
       app_context().CallInUIThreadDeferred([this, paths, resume]() {
         launcher_.reset();
+        fs3::ResolveLanguage();
         fs3::PlanRenderSize();
         resume(paths);
       });
@@ -166,6 +170,7 @@ class FifaStreet3App : public rex::ReXApp {
       config.update_check_cvar = "update_check";
     }
     config.in_game = true;
+    config.game_options = fs3::GameOptions();
     settings_ = std::make_unique<rex::ui::SettingsModel>(window(), std::move(config));
     fs3::SetPcSettingsModel(settings_.get(), [this](std::function<void()> task) {
       app_context().CallInUIThreadDeferred(std::move(task));

@@ -1,0 +1,40 @@
+# ~45 s: every PC SETTINGS page from the main menu, the quality preset and "Custom", then
+# Y twice (defaults). Any language but German (the wait looks at the M of the main menu's title). Needs
+# --hid_virtual_pad=xbox360 (LT / RT turn the pages) and -Save work\saves\fresh_profile.
++14500 pressuntil START 1500 280 89 230 230 230 24 30000
++1500  press UP 120
++800   press UP 120
++600   snap a_menu
++100   press A 150
++2500  snap b1
++100   press DOWN 120
++400   press RIGHT 120
++400   press RIGHT 120
++600   snap b1_fastest
++100   trigger R 1.0 150
++900   snap b2
++100   trigger R 1.0 150
++900   snap b3
++100   press RIGHT 120
++500   trigger R 1.0 150
++900   snap b4
++100   trigger L 1.0 150
++700   trigger L 1.0 150
++700   trigger L 1.0 150
++900   snap b5_custom
++100   trigger L 1.0 150
++900   snap b6
++100   trigger L 1.0 150
++900   snap b7
++100   trigger L 1.0 150
++900   snap b8
++100   press Y 150
++900   press Y 150
++1200  trigger R 1.0 150
++900   snap c1_defaults
++100   trigger R 1.0 150
++700   trigger R 1.0 150
++700   trigger R 1.0 150
++900   snap c2_defaults
++100   press B 150
++2000  quit

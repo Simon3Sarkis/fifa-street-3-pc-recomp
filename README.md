@@ -38,11 +38,15 @@ Pages turn with **LT / RT**, left / right change a value, **Y** (twice) restores
 **B** saves and goes back. Every option's default is the Xbox 360 picture; the help line says
 which ones take effect the next time the game starts. **EXIT GAME**, the last row of both menus,
 closes the game after the game's own Yes / No question.
-- **Display:** display, screen mode (windowed / borderless / exclusive), refresh rate, vsync,
-  aspect ratio (16:9, auto, 16:10, 21:9, 32:9), FPS counter.
-- **Graphics:** resolution (640 x 360 for weak GPUs, 720p as on the console, 1080p, 1440p, 4K up to
-  8K, sized for the aspect ratio), upscaling filter (bilinear, AMD FSR 1, AMD CAS) with sharpening, texture filtering
-  (up to 16x anisotropic), anti-aliasing (FXAA).
+- **General:** language (English, French, German, Spanish, Italian; automatic follows your
+  system), graphics quality (Original, Fast, Fastest), FPS counter, updates (see Updating below).
+- **Display:** screen mode (windowed / borderless / exclusive), display, refresh rate, vsync,
+  aspect ratio (16:9, auto, 16:10, 21:9, 32:9).
+- **Graphics:** anti-aliasing (4x MSAA as on the console, 2x, off), resolution (640 x 360 for weak
+  GPUs, 720p as on the console, 1080p, 1440p, 4K up to 8K, sized for the aspect ratio), edge
+  smoothing (FXAA), texture filtering (up to 16x anisotropic), upscaling (bilinear, AMD FSR 1,
+  AMD CAS) with sharpening.
+- **Effects:** player shadows (full, simple, off), bloom, depth of field, dark corners.
 - **Performance:** frame rate (automatic: 60 as on the console, or the nearest rate your display
   shows evenly; up to 240, or matched to your display), frame pacing, display type (fixed, or
   variable refresh: G-Sync / FreeSync / VRR), how new shaders are built. The launcher can
@@ -53,7 +57,6 @@ closes the game after the game's own Yes / No question.
   vibrate with the game on DualSense and Xbox One / Series pads), light bar colour, stick deadzone,
   button pictures (auto, Xbox, PlayStation, Nintendo), Nintendo button layout (by position or by
   label).
-- **Updates:** see Updating below.
 
 Left / right change a value, A opens its list. The mouse pointer shows only in the menus.
 
@@ -78,8 +81,13 @@ haptics** (Windows): put `renhdrum.dll` from [RenHDrum 0.7.2](https://github.com
 next to `fifastreet3.exe` and turn Steam Input off for the game: the rumble plays on the voice
 coils.
 
-**Weak GPUs:** 960 x 540 or 640 x 360 draws fewer pixels. On a small integrated GPU
-a match went from 19 FPS at 720p to 29 at 540p and 57 at 360p.
+**Language:** English, French, German, Spanish or Italian, menus and PC SETTINGS included.
+Automatic takes your system's language, and English if the game doesn't have it.
+
+**Weak GPUs:** pick **Graphics quality** on the GENERAL page. On a small integrated GPU (2-core
+Radeon) at 1280 x 720, a match runs at 42 FPS on Original, 68 on **Fast** (no anti-aliasing,
+everything else as on the console) and 80 on **Fastest** (also simple shadows and no picture
+effects). If that isn't enough, 960 x 540 or 640 x 360 under Resolution draws fewer pixels.
 
 **Steam Deck:** the native Linux build runs at 60 FPS at 720p, with 99.9% of frames on time at a 15 W
 TDP (a short hitch about 3 times a match in the heaviest scenes) and 99.6% at 10 W. Keep render scale at 1x. Measurements: [docs/STEAM_DECK.md in the SDK](https://github.com/Simon3Sarkis/fifa-street-3-rexglue-sdk/blob/fifastreet3/docs/STEAM_DECK.md).
@@ -88,7 +96,7 @@ Your settings (`fifastreet3.user.toml`), saves (`userdata/`) and logs (`logs/`) 
 program; unpacking a new version over the old folder keeps them.
 
 **Updating:** with RecompLauncher, it updates the game itself. Otherwise use **Updates** (the
-launcher's tab, or the PC SETTINGS page): the game checks GitHub once at start ("Check at start",
+launcher's tab, or the GENERAL page of PC SETTINGS): the game checks GitHub once at start ("Check at start",
 or **Check now**), and nothing is downloaded until you pick **Update** / **Install**, which
 installs the new version over the program and offers **Restart now** (Windows; on Linux the
 launcher links to the release page). Settings, saves, shader cache and logs are kept. Coming from 0.0.2 or older: unzip

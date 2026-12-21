@@ -28,12 +28,16 @@ Before the game: the launcher screen. In the game: PC SETTINGS, a row of the mai
 the pause menu, in the game's own settings screen. LT / RT turn the pages, left / right change a
 value, Y (twice) restores every default, B saves and goes back. Every option's default is the
 Xbox 360 picture. EXIT GAME, the last row of both menus, closes the game (it asks first).
-- Display: display, screen mode, refresh rate, vsync, aspect ratio, FPS counter (off / FPS /
-  FPS + frame time / detailed).
-- Graphics: resolution (from 640 x 360 for weak GPUs through 720p as on the console, 1080p, 1440p
-  and 4K up to 8K; the sizes follow the aspect ratio), upscaling filter (bilinear, AMD FSR 1,
-  AMD CAS) with sharpening, texture filtering
-  (game default, 2x-16x anisotropic), anti-aliasing (off, FXAA, FXAA extreme).
+- General: language (automatic = your system's, English, French, German, Spanish, Italian),
+  graphics quality (Original, Fast, Fastest: see Weak PCs), FPS counter (off / FPS / FPS + frame
+  time / detailed), updates (see Updating below).
+- Display: screen mode, display, refresh rate, vsync, aspect ratio.
+- Graphics: anti-aliasing (4x MSAA as on the console, 2x, off), resolution (from 640 x 360 for weak
+  GPUs through 720p as on the console, 1080p, 1440p and 4K up to 8K; the sizes follow the aspect
+  ratio), edge smoothing (off, FXAA, FXAA extreme), texture filtering (game default, 2x-16x
+  anisotropic), upscaling (bilinear, AMD FSR 1, AMD CAS) with sharpening.
+- Effects: player shadows (full, simple = only under the feet, off), bloom, depth of field, dark
+  corners.
 - Performance: frame rate (automatic: 60 as on the console, or the nearest rate your display shows
   evenly; up to 240, or matched to your display; the game keeps its normal speed), frame pacing
   (smooth, or as on the console), display type (fixed, or variable refresh: G-Sync / FreeSync /
@@ -44,8 +48,7 @@ Xbox 360 picture. EXIT GAME, the last row of both menus, closes the game (it ask
   vibrate with the game: DualSense and Xbox One / Series), light bar colour (DualSense,
   DualShock 4), stick deadzone (for drifting sticks), button pictures (auto, Xbox, PlayStation,
   Nintendo), Nintendo buttons (by position as on an Xbox pad, or by label: A confirms).
-- Updates: see Updating below.
-Resolution, vsync, aspect ratio, frame rate, new shaders, speakers, button pictures and HD
+Language, anti-aliasing, resolution, vsync, aspect ratio, frame rate, new shaders, speakers, button pictures and HD
 haptics take effect the next time the game starts (the help line says so); the rest at once.
 
 Aspect ratio: 16:9 (original), Auto (your display), 16:10, 21:9 or 32:9. Wider shapes show more
@@ -53,8 +56,12 @@ of the pitch. In a match the score bar, clock and replay box sit at the screen e
 stay 16:9 in the middle.
 
 Resolution: everything is drawn at the size picked, the HUD and menus too, so 1440p and 4K are
-sharp all over (the game's 720p or 1080p mode drawn 2x-4x larger). Weak GPUs (integrated
-graphics): 960 x 540 or 640 x 360 draws fewer pixels and scales the picture up.
+sharp all over (the game's 720p or 1080p mode drawn 2x-4x larger).
+
+Weak PCs (integrated graphics): Graphics quality on the GENERAL page. Fast turns anti-aliasing off,
+by far the biggest gain; Fastest also has simple shadows and no picture effects. On a small
+integrated GPU at 1280 x 720 a match ran at 42 / 68 / 80 FPS (Original / Fast / Fastest). If that
+isn't enough, 960 x 540 or 640 x 360 draws fewer pixels and scales the picture up.
 
 Controllers: Xbox, PlayStation (DualSense, DualShock 4), Switch Pro / Joy-Con and most others
 work directly (SDL), also without Steam. The game shows the buttons of the
@@ -89,7 +96,7 @@ new version over this folder keeps all three.
 Updating
 --------
 With RecompLauncher, it updates the game itself. Otherwise: Updates (the launcher screen's tab, or
-the PC SETTINGS page). At start the game asks GitHub once whether a newer version is out ("Check
+the GENERAL page of PC SETTINGS). At start the game asks GitHub once whether a newer version is out ("Check
 at start", on by default; or Check now). Nothing is downloaded until you pick Update / Install:
 it downloads the new version, checks it, installs it over this folder and offers Restart now.
 Windows only; on Linux the launcher links to the release page. Your settings, saves, shader cache and

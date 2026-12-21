@@ -100,6 +100,53 @@
   ],
   "settings": [
     {
+      "id": "language",
+      "label": "Language",
+      "help": "The language of the game. Automatic: the language of your system, English if the game doesn't have it.",
+      "group": "Display",
+      "choices": [
+        {
+          "label": "Automatic",
+          "set": {
+            "language": "'auto'"
+          }
+        },
+        {
+          "label": "English",
+          "set": {
+            "language": "'en'"
+          }
+        },
+        {
+          "label": "Deutsch",
+          "set": {
+            "language": "'de'"
+          }
+        },
+        {
+          "label": "Français",
+          "set": {
+            "language": "'fr'"
+          }
+        },
+        {
+          "label": "Español",
+          "set": {
+            "language": "'es'"
+          }
+        },
+        {
+          "label": "Italiano",
+          "set": {
+            "language": "'it'"
+          }
+        }
+      ],
+      "defaults": {
+        "language": "'auto'"
+      }
+    },
+    {
       "id": "screen_mode",
       "label": "Screen mode",
       "help": "Borderless covers the screen without changing the display mode. Exclusive takes over the display. On Windows a window can drop below 60 FPS (the desktop compositor).",
@@ -194,6 +241,35 @@
       "defaults": {
         "show_fps_counter": "false",
         "show_fps_counter_detail": "2"
+      }
+    },
+    {
+      "id": "scene_msaa",
+      "label": "Anti-aliasing",
+      "help": "Smooth edges on players and the court. 4x as on the console; Off is much faster on weak PCs.",
+      "group": "Graphics",
+      "choices": [
+        {
+          "label": "4x MSAA (original)",
+          "set": {
+            "scene_msaa": "4"
+          }
+        },
+        {
+          "label": "2x MSAA",
+          "set": {
+            "scene_msaa": "2"
+          }
+        },
+        {
+          "label": "Off (fastest)",
+          "set": {
+            "scene_msaa": "0"
+          }
+        }
+      ],
+      "defaults": {
+        "scene_msaa": "4"
       }
     },
     {
@@ -419,8 +495,8 @@
     },
     {
       "id": "anti_aliasing",
-      "label": "Anti-aliasing",
-      "help": "FXAA smooths jagged edges at the cost of a slightly softer picture.",
+      "label": "Edge smoothing",
+      "help": "FXAA smooths jagged edges in the finished picture; a little softer.",
       "group": "Graphics",
       "choices": [
         {
@@ -444,6 +520,104 @@
       ],
       "defaults": {
         "swap_post_effect": "'none'"
+      }
+    },
+    {
+      "id": "player_shadows",
+      "label": "Player shadows",
+      "help": "Full: as on the console. Simple: only the soft shadow under the feet.",
+      "group": "Graphics",
+      "choices": [
+        {
+          "label": "Full (original)",
+          "set": {
+            "player_shadows": "2"
+          }
+        },
+        {
+          "label": "Simple",
+          "set": {
+            "player_shadows": "1"
+          }
+        },
+        {
+          "label": "Off",
+          "set": {
+            "player_shadows": "0"
+          }
+        }
+      ],
+      "defaults": {
+        "player_shadows": "2"
+      }
+    },
+    {
+      "id": "effect_bloom",
+      "label": "Bloom",
+      "help": "A glow around bright parts of the picture.",
+      "group": "Graphics",
+      "choices": [
+        {
+          "label": "On (original)",
+          "set": {
+            "effect_bloom": "true"
+          }
+        },
+        {
+          "label": "Off",
+          "set": {
+            "effect_bloom": "false"
+          }
+        }
+      ],
+      "defaults": {
+        "effect_bloom": "true"
+      }
+    },
+    {
+      "id": "effect_depth_of_field",
+      "label": "Depth of field",
+      "help": "Blurs what the camera isn't focused on, in replays and close-ups.",
+      "group": "Graphics",
+      "choices": [
+        {
+          "label": "On (original)",
+          "set": {
+            "effect_depth_of_field": "true"
+          }
+        },
+        {
+          "label": "Off",
+          "set": {
+            "effect_depth_of_field": "false"
+          }
+        }
+      ],
+      "defaults": {
+        "effect_depth_of_field": "true"
+      }
+    },
+    {
+      "id": "effect_vignette",
+      "label": "Dark corners",
+      "help": "Darkens the corners of the picture (vignette).",
+      "group": "Graphics",
+      "choices": [
+        {
+          "label": "On (original)",
+          "set": {
+            "effect_vignette": "true"
+          }
+        },
+        {
+          "label": "Off",
+          "set": {
+            "effect_vignette": "false"
+          }
+        }
+      ],
+      "defaults": {
+        "effect_vignette": "true"
       }
     },
     {

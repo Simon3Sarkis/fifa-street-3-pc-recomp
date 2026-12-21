@@ -1,0 +1,39 @@
+# ~50 s: a paused match; console clears against plain ones (same pixels), then the effects off one
+# by one. python tools/imgdiff.py <run> new1 old1 new2 old2 base2 sh1 sh0 vig
+0      waitpixel 410 446 231 231 231 24 60000
++1000  pressuntil START 1500 296 104 230 230 230 24 30000
++2000  press A 150
++5000  press A 150
++4000  press A 150
++4000  press A 150
++6000  press B 150
++1000  press UP 150
++700   press A 150
++1300  log phase: match
++0     snap match_0
++300   press START 150
++2500  log paused
++0     set fs3_plain_clears true
++900   snap new1
++100   log x
++0     set fs3_plain_clears false
++900   snap old1
++100   log x
++0     set fs3_plain_clears true
++900   snap new2
++100   log x
++0     set fs3_plain_clears false
++900   snap old2
++100   log x
++0     set fs3_plain_clears true
++0     set player_shadows 1
++700   snap sh1
++100   set player_shadows 2
++0     set player_shadows 0
++700   snap sh0
++100   set player_shadows 2
++0     set effect_vignette false
++700   snap vig
++100   set effect_vignette true
++700   snap base2
++300   quit

@@ -866,6 +866,45 @@ audio check by ear, saves reloaded, 2-player.
       to check corners without playing there (play: x -15.6..14, y 6, z 15..24, yaw +-25, pitch -15).
       `fs3_debug_motion_trace` writes the view (V) and target clears (K).
 
+33. **2026-12-21, language, quality options, weak GPUs.**
+    - **Language.** The game asks the console (`ExGetXConfigSetting(3, 9)` = `user_language`), which
+      was always 1 = English: nothing set it. New game cvar `language` (auto, en, fr, de, es, it);
+      `fs3::ResolveLanguage` turns it into `user_language` before the runtime starts (auto = the
+      Windows display language, or LC_ALL / LC_MESSAGES / LANG). A `user_language` set by hand wins
+      while `language` is auto. No Italian announcer on the disc.
+    - **PC SETTINGS in five languages** (`fifastreet3_translate.cpp`: English text -> four others,
+      "{}" for a changing part). The menu font has the capitals with accents these languages need
+      except A E I U with circumflex and E I with diaeresis (shown as "?"), so those are written
+      plain, as the game does (TETE-A-TETE).
+    - **Game options in the SDK's settings model** (`SettingsModel::GameOption`): rows bound to the
+      game's cvars, and presets (no cvar, `sets` other options, "Custom" when nothing matches).
+      `fs3::GameOptions()` lists them. In the game the pages are GENERAL, DISPLAY, GRAPHICS, EFFECTS,
+      PERFORMANCE, AUDIO, CONTROLLER (6 rows fit). The screen reads its values only when a page
+      opens and 30_gameSettings has 83 bytes left for code, so the quality preset must not share a
+      page with the rows it sets: it is on GENERAL.
+    - **`scene_msaa`** (4 = original, 2, 0; next start): the console draws the scene in four parts
+      with 4x MSAA; the game itself supports none and 2x (0x8269E7B8), and then draws it once / twice.
+    - **`fs3_plain_clears`** (on): the game's Direct3D clears through a 4x MSAA view of the same
+      EDRAM (0x82625D04) or clears color through a depth view (0x825082E8, mid-function hook: rerun
+      codegen). Each cost copies of whole targets here: about 44 a frame, now 6. Same pixels (0
+      different outside the pause menu's hint line).
+    - **Effects** (live): `player_shadows` 2 / 1 (only under the feet) / 0, `effect_bloom`,
+      `effect_depth_of_field`, `effect_vignette`: values in the post-effect object right before the
+      final pass (sub_82251A00, sub_822523C8). Vignette: start / end distances, both moved far out
+      (0 as start makes it darker, not off).
+    - **Ryzen 2-core iGPU, 1280 x 720 window, alternating runs:** 0.1.3's rendering 34.0 / 32.4 FPS in a
+      match, Original 41.9, Fast 68.1, Fastest 80.5. The same settings gave up to 30% different
+      numbers at other times of the day: compare only runs taken in turn.
+    - **Trap: a pretend pad did nothing on the title screen** when another program had the focus: SDL
+      drops controller input without a focused window. The pretend pad now allows background input;
+      real pads are unchanged.
+    - Both releases need a CPU with AVX2 (`-march=x86-64-v3`; the Linux preset says v2, the release
+      build tree overrides it with v3). Not changed: v2 has no fused multiply-add instruction (5,943
+      vector ones in the game's code), so speed and results have to be checked first.
+    - Built on Linux (WSL), not run there; not measured on the Steam Deck.
+    - Tests: `tests/input/pc_settings_pages.txt` (every page, the preset and Custom; any language,
+      needs --hid_virtual_pad), `effects_ab.txt` (paused match: clears and effects toggled).
+
 ## Test loop
 
 - `tools/iterate.ps1 [-RunSeconds N] [-SkipCodegen] [-SkipBuild]`: codegen, build, copy DLLs + config,

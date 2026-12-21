@@ -375,7 +375,36 @@ REXCVAR_DEFINE_INT32(render_height, 0, "FIFA Street 3",
     .range(0, 1080)
     .lifecycle(rex::cvar::Lifecycle::kRequiresRestart);
 
+// Anti-aliasing of the 3D scene. The console draws it with 4x MSAA, which doesn't fit its 10 MB of
+// EDRAM: the whole scene is drawn once per screen part, four times at 1280 x 720. Without MSAA it
+// fits in one. The game supports all three itself (0x8269E7B8: 0 none, 1 2x, 2 4x; the number of
+// parts follows, sub_82248F18, and the final post-effect pass has a shader for each case).
+REXCVAR_DEFINE_INT32(scene_msaa, 4, "FIFA Street 3",
+                     "MSAA of the 3D scene: 4 (original), 2, or 0 (off), much faster on weak GPUs")
+    .range(0, 4)
+    .lifecycle(rex::cvar::Lifecycle::kRequiresRestart);
+
+// The game's Direct3D clears faster on the console by drawing the clear on a view of the same EDRAM
+// with 4x MSAA (four samples per pixel written). Here that costs two copies of the whole target per
+// clear and gains nothing: about 45 copies per frame, a third of the GPU time on weak hardware.
+REXCVAR_DEFINE_BOOL(fs3_plain_clears, true, "FIFA Street 3",
+                    "Clear render targets directly instead of through the console's MSAA view");
+
+// Direct3D's clear of the bound targets. 0x82625D04 is its own switch for the 4x MSAA view (read in
+// sub_82507F10), 1 in the game's data. The other trick, clearing color through a depth view, is
+// skipped by the mid-function hook at 0x825082E8 (config/fifastreet3_functions.toml).
+REX_HOOK_RAW(sub_82508170) {
+  constexpr uint32_t kClearThroughMsaaAddress = 0x82625D04;
+  REX_STORE_U32(kClearThroughMsaaAddress, REXCVAR_GET(fs3_plain_clears) ? 0 : 1);
+  __imp__sub_82508170(ctx, base);
+}
+
+bool Fs3PlainColorClear() {
+  return REXCVAR_GET(fs3_plain_clears);
+}
+
 namespace {
+constexpr uint32_t kMsaaTypeAddress = 0x8269E7B8;
 constexpr float kStageAspect = 16.0f / 9.0f;
 constexpr float kStageW = 1280.0f, kStageH = 720.0f;  // the UI (APT) stage
 std::atomic<float> g_hud_shift_x{0.0f};  // stage units added on each side (0 = 16:9)
@@ -476,6 +505,79 @@ void PlanRenderSize() {
 }
 }  // namespace fs3
 
+// Picture effects, each the console's by default. The game copies its values for them into the post
+// effect object every frame (sub_8224D738) right before the final pass below, so changing the copies
+// is enough and can be done at any time.
+REXCVAR_DEFINE_BOOL(effect_bloom, true, "FIFA Street 3", "Glow around bright parts of the picture");
+REXCVAR_DEFINE_BOOL(effect_depth_of_field, true, "FIFA Street 3",
+                    "Blur what is out of the camera's focus");
+REXCVAR_DEFINE_BOOL(effect_vignette, true, "FIFA Street 3", "Dark corners of the picture");
+REXCVAR_DEFINE_INT32(player_shadows, 2, "FIFA Street 3",
+                     "Player shadows: 2 (original), 1 (only under the feet), 0 (off)")
+    .range(0, 2);
+
+namespace {
+void ApplyPictureEffects(uint8_t* base, uint32_t fx) {
+  if (!REXCVAR_GET(effect_bloom)) {
+    StoreFloat(base, fx + 0xE20, 0.0f);  // brightness
+  }
+  if (!REXCVAR_GET(effect_depth_of_field)) {
+    // The game's own values for a camera without depth of field (sub_8224D738).
+    StoreFloat(base, fx + 0x638, 0.0f);
+    StoreFloat(base, fx + 0x63C, 90.0f);
+    StoreFloat(base, fx + 0x640, 0.011f);
+    StoreFloat(base, fx + 0x644, 0.99f);
+  }
+  if (!REXCVAR_GET(effect_vignette)) {
+    // The darkening goes from the first distance to the second (0.43 and 0.77 in a match, from the
+    // middle of the picture): move both far outside.
+    StoreFloat(base, fx + 0xDD4, 100.0f);
+    StoreFloat(base, fx + 0xDD8, 200.0f);
+  }
+}
+}  // namespace
+
+// The final pass over the 3D picture (depth of field, bloom, vignette, color): in a match, and the
+// variant for cut scenes.
+REX_HOOK_RAW(sub_82251A00) {
+  ApplyPictureEffects(base, ctx.r3.u32);
+  __imp__sub_82251A00(ctx, base);
+}
+REX_HOOK_RAW(sub_822523C8) {
+  ApplyPictureEffects(base, ctx.r3.u32);
+  __imp__sub_822523C8(ctx, base);
+}
+
+// Player shadows. The game draws each of the eight players into a shadow map of its own
+// (sub_82239B40), blurs it (sub_82239410) and lays it over the court (sub_82239938); the ball has
+// its own small one (sub_82238CD8). The soft dark spots under the feet (sub_8223A218) are separate
+// and cost next to nothing, so "simple" keeps those.
+REX_HOOK_RAW(sub_82239B40) {
+  if (REXCVAR_GET(player_shadows) >= 2) {
+    __imp__sub_82239B40(ctx, base);
+  }
+}
+REX_HOOK_RAW(sub_82239410) {
+  if (REXCVAR_GET(player_shadows) >= 2) {
+    __imp__sub_82239410(ctx, base);
+  }
+}
+REX_HOOK_RAW(sub_82239938) {
+  if (REXCVAR_GET(player_shadows) >= 2) {
+    __imp__sub_82239938(ctx, base);
+  }
+}
+REX_HOOK_RAW(sub_82238CD8) {
+  if (REXCVAR_GET(player_shadows) >= 2) {
+    __imp__sub_82238CD8(ctx, base);
+  }
+}
+REX_HOOK_RAW(sub_8223A218) {
+  if (REXCVAR_GET(player_shadows) >= 1) {
+    __imp__sub_8223A218(ctx, base);
+  }
+}
+
 REX_HOOK_RAW(sub_82249600) {
   __imp__sub_82249600(ctx, base);
 #if defined(_WIN32)
@@ -486,6 +588,10 @@ REX_HOOK_RAW(sub_82249600) {
     StartWatch(base);
   }
 #endif
+  if (const int32_t msaa = REXCVAR_GET(scene_msaa); msaa < 4) {
+    REX_STORE_U32(kMsaaTypeAddress, msaa >= 2 ? 1 : 0);
+    REXLOG_INFO("fs3: scene MSAA {}", msaa >= 2 ? "2x" : "off");
+  }
   const uint32_t width = REX_LOAD_U32(0x8269E7A4);
   const uint32_t height = REX_LOAD_U32(0x8269E7A8);
   double aspect = RequestedAspect();

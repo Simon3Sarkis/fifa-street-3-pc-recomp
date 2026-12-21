@@ -30,7 +30,7 @@ run with `tools/run_script.ps1 -Save work\saves\fresh_profile`. Snaps: `work/sna
 |---|---|---|
 | Picture | Matches in the views with footage | NOTES 5-6: Samba and Rooftop vs IGN 2008 hardware footage (shadows, shading, brightness within YouTube's error); all 7 arenas load and play; Gamebreaker greyscale/glow/beams match IGN's clip. FSI render path. |
 | Movies | Works | All 9 movie files open and play (`px_lang1/3/4/5/6`, `--filesystem_log_opens`): EA HD (eng, fre, spa), EA SPORTS BIG, attract (eng, fre, ger, ita, spa); each console language picks its own; the attract movie runs at 30 FPS as the game paces it. |
-| Languages | Works | English, French, German, Spanish, Italian title screens (`px_lang*`). |
+| Languages | Works | English, French, German, Spanish, Italian: title, main menu, PC SETTINGS (translated by the port), a match in Italian. The console's language comes from the `language` setting (automatic: the system's), NOTES 33. |
 | Audio | Measured clean; owner's listen pending | NOTES 6 (XMA boundary log was benign), NOTES 17: recordings show 0 gaps, 0 clipping, real-time rate; 0 empty guest audio frames on the PC. |
 | Timing | Matches real time | 60 FPS locked (NOTES 25: also in borderless/windowed on the PC); match clock 4:56 -> 4:24 in 32.0 s real (`px_clock`). The Deck: NOTES 15-18. |
 | Input | Works | Buttons, sticks, triggers via scripts; 2 controllers (`px_h2h`, `px_picks2`). Rumble and a real controller: owner's test. |

@@ -32,3 +32,11 @@ address = 0x8218ADA0
 register = 7
 labels = [0x8218AE5C, 0x8218AE5C, 0x8218AE7C, 0x8218ADC4, 0x8218ADA4,
           0x8218ADBC, 0x8218ADE4, 0x8218AF00, 0x8218AF00, 0x8218ADCC]
+
+# Direct3D's clear (sub_82508170) clears a color target by drawing on a depth view of the same EDRAM
+# when no depth is cleared with it: twice as fast on the console, two extra copies of the target
+# here. The hook takes the plain path instead (src/fifastreet3_hooks.cpp, fs3_plain_clears).
+[[midasm_hook]]
+address = 0x825082E8
+name = "Fs3PlainColorClear"
+jump_address_on_true = 0x825083FC
