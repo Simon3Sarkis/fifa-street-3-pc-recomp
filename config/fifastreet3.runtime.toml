@@ -131,3 +131,10 @@ show_fps_counter = false
 # DS4Windows). SDL reads those and Xbox pads, and gives the DualSense light bar, trigger effects and
 # the Nintendo button-label option. Linux always used SDL.
 input_backend = "sdl"
+
+# DLSS / FSR / XeSS (PC SETTINGS > UPSCALING; off until the player picks one). Where the game keeps its
+# camera matrix (vertex shader constants c0-c3), and the shaders of what moves by itself, for exact
+# motion vectors: the players (their skinned vertices of the last frame are still in memory) and the
+# ball (its matrix is in c4-c7).
+upscaler_vp_constant = 0
+upscaler_motion_shaders = '997005999EE7A298,AFE557405485835F:4'

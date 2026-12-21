@@ -9,6 +9,7 @@
 #include "fifastreet3_menu_script.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstring>
 #include <functional>
 #include <initializer_list>
@@ -1295,7 +1296,127 @@ bool PatchGameSettings(Movie& m) {
   return exit && m.Emit(exit->first, close) && m.WriteScript();
 }
 
+// The menus' background on wide screens. backgroundManager shows three strips of tiles (paper 24 x
+// 160, skyline 12 x 320, ribbons 3 x 1280), each a loop of 3840 units that slides on when the
+// screen changes, and one page of props (player, ball, goal). It fills the 1280 of the stage from
+// its left edge. Here it puts out the whole loop, from one stage width left of the stage: what is
+// at the sides is the game's own next piece of the picture, and it slides as it always did.
+bool PatchBackground(Movie& m, float side) {
+  auto& code = m.code();
+  auto swap = [&](Code::iterator at, const Asm& with) {
+    return m.Replace(at, std::next(at), with);
+  };
+  // SetUpPage: the x each strip starts at (register 2).
+  const auto page = m.Function("SetUpPage");
+  if (!page) {
+    return Fail(__LINE__);
+  }
+  int starts = 0;
+  for (auto it = page->first; it != page->second;) {
+    const auto next = std::next(it);
+    if (IsPush(m, *it, {Zero()}) && next != page->second && next->op == kSetRegister &&
+        next->operands[3] == 2) {
+      if (!swap(it, Asm().Push({I(-1280)}))) {
+        return Fail(__LINE__);
+      }
+      ++starts;
+    }
+    it = next;
+  }
+  if (starts != 3) {
+    return Fail(__LINE__);
+  }
+  // DoSplat: a splash lands anywhere on the screen, not on the strips' whole length.
+  const auto splat = m.Function("DoSplat");
+  bool placed = false;
+  for (auto it = splat ? splat->first : code.end(); splat && it != splat->second; ++it) {
+    if (IsPush(m, *it, {S("STAGE_WIDTH")})) {
+      Asm x;
+      x.Push({I(1280 + 2 * int32_t(side))}).Op({0x0C /* Multiply */}).Push({I(-int32_t(side))});
+      x.Op({kAdd});
+      placed = m.Replace(it, std::next(it, 3), x);
+      break;
+    }
+  }
+  if (!placed) {
+    return Fail(__LINE__);
+  }
+  // Init: the darkened corners as wide as the screen.
+  const auto init = m.Function("Init");
+  auto corners = init ? init->first : code.end();
+  while (init && corners != init->second && !IsPush(m, *corners, {S("cVignette.swf"), I(1), S("mTarget")})) {
+    ++corners;
+  }
+  if (!init || corners == init->second) {
+    return Fail(__LINE__);
+  }
+  Asm stretch;
+  stretch.Push({S("mTarget")}).Op({kGetVariable}).Push({S("cVignette")}).Op({kGetMember});
+  stretch.Push({S("_x"), I(-int32_t(std::ceil(side)))}).Op({kSetMember});
+  stretch.Push({S("mTarget")}).Op({kGetVariable}).Push({S("cVignette")}).Op({kGetMember});
+  stretch.Push({S("_xscale"), I(int32_t(std::ceil((1280.0f + 2.0f * std::ceil(side)) / 12.8f)))});
+  stretch.Op({kSetMember});
+  if (!m.Emit(corners, stretch)) {
+    return Fail(__LINE__);
+  }
+  // The numbers. Free depths: one for every tile and one for the tile that slides in. The props'
+  // pages stand further apart, so that the last one is off the wide screen when the next is in.
+  const int32_t page_width = 1280 + int32_t(std::ceil(side)) + 64;
+  const auto depths = [](std::string_view name, int32_t count) {
+    Asm list;
+    Asm::Item item;
+    item.op = kPush;
+    item.push.push_back(S(name));
+    for (int32_t i = count - 1; i > 0; --i) {
+      item.push.push_back(I(i));
+    }
+    item.push.push_back(Zero());
+    item.push.push_back(I(count));
+    list.items.push_back(std::move(item));
+    return list;
+  };
+  struct Number {
+    std::string_view name;
+    int32_t from, to;
+  };
+  int numbers = 0, lists = 0;
+  for (auto it = code.begin(); it != code.end();) {
+    const auto next = std::next(it);
+    for (const Number& n : {Number{"nextLevel0Element", 23, 15}, {"nextLevel1Element", 11, 7},
+                            {"nextLevel2Element", 2, 1}, {"STAGE_WIDTH", 1280, 3840},
+                            {"LEVEL3_MOVE", 1280, page_width},
+                            {"LEVEL3_ELEMENT_WIDTH", 1280, page_width}}) {
+      if (IsPush(m, *it, {S(n.name), I(n.from)})) {
+        if (!swap(it, Asm().Push({S(n.name), I(n.to)}))) {
+          return Fail(__LINE__);
+        }
+        ++numbers;
+        break;
+      }
+    }
+    if (next != code.end() && next->op == kInitArray) {
+      for (const auto& [name, count] : {std::pair{"mLevel0Depths", 25}, {"mLevel1Depths", 13},
+                                        {"mLevel2Depths", 4}}) {
+        if (m.Has(*it, name) == 0u) {
+          if (!swap(it, depths(name, count))) {
+            return Fail(__LINE__);
+          }
+          ++lists;
+          break;
+        }
+      }
+    }
+    it = next;
+  }
+  if (numbers != 6 || lists != 3) {
+    return Fail(__LINE__);
+  }
+  return m.WriteScript();
+}
+
 }  // namespace
+
+std::atomic<bool> g_background_extended{false};
 
 std::vector<uint8_t> PatchMenuMovie(std::string_view name, std::span<const uint8_t> packed) {
   Movie movie(RefPackDecompress(packed.data(), packed.size()));
@@ -1308,10 +1429,12 @@ std::vector<uint8_t> PatchMenuMovie(std::string_view name, std::span<const uint8
   // RefPack header); the packed size can't. A script that grows moves whole into this room.
   const bool settings = name == kMenuMovies[2] || name == kMenuMovies[3];
   const bool pause = name == kMenuMovies[1];
+  const bool background = name == kBackgroundMovie;
   if (!movie.GrowEntry(0, settings ? 12288 : pause ? 16384 : 1024) || !movie.GrowEntry(1, 1024)) {
     return {};
   }
-  if (!(settings                  ? PatchGameSettings(movie)
+  if (!(background                 ? PatchBackground(movie, WideSide())
+        : settings                  ? PatchGameSettings(movie)
         : name == kMenuMovies[0] ? PatchMainMenu(movie)
                                  : PatchPauseMenu(movie)) ||
       !movie.Renumber()) {

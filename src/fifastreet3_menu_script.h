@@ -8,6 +8,7 @@
 
 #pragma once
 
+#include <atomic>
 #include <cstdint>
 #include <span>
 #include <string_view>
@@ -19,10 +20,17 @@ class VirtualFileSystem;
 
 namespace fs3 {
 
-// The fe.big entries changed: main menu, pause menu, GAME SETTINGS (from each).
+// The fe.big entries changed: main menu, pause menu, GAME SETTINGS (from each), background.
 inline constexpr std::string_view kMenuMovies[] = {
     "data/fe/MainMenu.big", "data/fe/67_pauseMenu.big", "data/fe/30_gameSettings.big",
-    "data/fe/69_gameSettings.big"};
+    "data/fe/69_gameSettings.big", "data/fe/backgroundManager.big"};
+// The last one: the picture behind the menus, on wide screens only (cvar wide_menu_art).
+inline constexpr std::string_view kBackgroundMovie = kMenuMovies[4];
+// How far the screen reaches past the 1280 x 720 stage on each side, in its units (0: 16:9 or
+// narrower, or not wanted). In fifastreet3_hooks.cpp.
+float WideSide();
+// The background now reaches the screen's sides itself (else the hooks continue it by reflection).
+extern std::atomic<bool> g_background_extended;
 
 // Text keys the new entries use; the game looks them up like its own (its LocalizeString), and
 // the port answers. Looking up kPcSettingsModeKey is how the menus say "the entry was chosen":

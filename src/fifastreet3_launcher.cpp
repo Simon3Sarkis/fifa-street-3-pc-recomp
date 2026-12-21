@@ -23,9 +23,10 @@
 #include <rex/logging.h>
 #include <rex/system/xtypes.h>
 
-REXCVAR_DEFINE_BOOL(launcher, true, "FIFA Street 3",
-                    "Show the launcher (game disc image and display settings) before the game "
-                    "starts. Scripted runs (input_script) skip it.");
+REXCVAR_DEFINE_BOOL(launcher, false, "FIFA Street 3",
+                    "Show the settings window before the game starts. The settings are in PC "
+                    "SETTINGS in the game, so it is off; without a game it is shown anyway where "
+                    "there is no setup window (Linux). Scripted runs (input_script) skip it.");
 
 namespace fs3 {
 
@@ -131,6 +132,54 @@ std::filesystem::path FindGame(const std::filesystem::path& exe_dir) {
   return isos.empty() ? std::filesystem::path() : isos.front();
 }
 
+std::vector<uint8_t> ReadGameFile(const std::filesystem::path& path, const char* name,
+                                  bool* image_ok) {
+  std::vector<uint8_t> data;
+  std::error_code ec;
+  if (image_ok) *image_ok = true;
+  if (std::filesystem::is_directory(path, ec)) {
+    if (FILE* f = rex::filesystem::OpenFile(path / name, "rb")) {
+      data.resize(std::filesystem::file_size(path / name, ec));
+      data.resize(fread(data.data(), 1, data.size(), f));
+      fclose(f);
+    }
+    return data;
+  }
+  rex::filesystem::DiscImageDevice device("\\Device\\LauncherCheck", path);
+  if (!device.Initialize()) {
+    if (image_ok) *image_ok = false;
+    return data;
+  }
+  rex::filesystem::Entry* entry = device.ResolvePath(name);
+  rex::filesystem::File* file = nullptr;
+  if (!entry || XFAILED(entry->Open(0x80000000 /* GENERIC_READ */, &file)) || !file) {
+    return data;
+  }
+  data.resize(entry->size());
+  size_t read = 0;
+  const bool ok =
+      !XFAILED(file->ReadSync(std::span<uint8_t>(data), 0, &read)) && read == data.size();
+  file->Destroy();
+  if (!ok) data.clear();
+  return data;
+}
+
+std::vector<uint8_t> ReadGameArt(const std::filesystem::path& path) {
+  std::vector<uint8_t> png = ReadGameFile(path, "TITLEIMAGE.PNG");
+  if (png.size() < 24 || std::memcmp(png.data(), "\x89PNG", 4) != 0) png.clear();
+  return png;
+}
+
+bool UserSettingsHave(const char* name) {
+  std::string text;
+  if (FILE* f = rex::filesystem::OpenFile(UserSettingsPath(), "rb")) {
+    text.resize(1 << 16);
+    text.resize(fread(text.data(), 1, text.size(), f));
+    fclose(f);
+  }
+  return text.find(name) != std::string::npos;
+}
+
 rex::ui::LauncherDialog::GameCheck CheckGame(const std::filesystem::path& path) {
   std::error_code ec;
   if (path.empty() || !std::filesystem::exists(path, ec)) {
@@ -138,38 +187,16 @@ rex::ui::LauncherDialog::GameCheck CheckGame(const std::filesystem::path& path) 
             "The game can't be found. Select your FIFA Street 3 disc image (.iso) or extracted "
             "game folder."};
   }
-  std::vector<uint8_t> xex;
-  if (std::filesystem::is_directory(path, ec)) {
-    const auto xex_path = path / "default.xex";
-    FILE* f = rex::filesystem::OpenFile(xex_path, "rb");
-    if (!f) {
-      return {false,
-              "This folder has no default.xex. Select the folder the game was extracted to, or "
-              "the disc image."};
-    }
-    xex.resize(std::filesystem::file_size(xex_path, ec));
-    xex.resize(fread(xex.data(), 1, xex.size(), f));
-    fclose(f);
-    return CheckXex(xex);
-  }
-  rex::filesystem::DiscImageDevice device("\\Device\\LauncherCheck", path);
-  if (!device.Initialize()) {
+  bool image_ok = true;
+  const std::vector<uint8_t> xex = ReadGameFile(path, "default.xex", &image_ok);
+  if (!image_ok) {
     return {false, "This file isn't an Xbox 360 game disc image."};
   }
-  rex::filesystem::Entry* entry = device.ResolvePath("default.xex");
-  if (!entry) {
-    return {false, "This disc image has no Xbox 360 game executable."};
-  }
-  rex::filesystem::File* file = nullptr;
-  if (XFAILED(entry->Open(0x80000000 /* GENERIC_READ */, &file)) || !file) {
-    return {false, "This disc image couldn't be read."};
-  }
-  xex.resize(entry->size());
-  size_t read = 0;
-  const bool ok = !XFAILED(file->ReadSync(std::span<uint8_t>(xex), 0, &read)) && read == xex.size();
-  file->Destroy();
-  if (!ok) {
-    return {false, "This disc image couldn't be read."};
+  if (xex.empty()) {
+    return {false, std::filesystem::is_directory(path, ec)
+                       ? "This folder has no default.xex. Select the folder the game was extracted "
+                         "to, or the disc image."
+                       : "This disc image has no Xbox 360 game executable, or it couldn't be read."};
   }
   return CheckXex(xex);
 }

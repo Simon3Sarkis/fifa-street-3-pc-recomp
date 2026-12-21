@@ -179,6 +179,47 @@
       }
     },
     {
+      "id": "aspect_ratio",
+      "label": "Aspect ratio",
+      "help": "Wider shapes show more of the pitch. Auto: your display's shape.",
+      "group": "Display",
+      "choices": [
+        {
+          "label": "Auto (your display)",
+          "set": {
+            "aspect_ratio": "'auto'"
+          }
+        },
+        {
+          "label": "16:9 (original)",
+          "set": {
+            "aspect_ratio": "'16:9'"
+          }
+        },
+        {
+          "label": "16:10",
+          "set": {
+            "aspect_ratio": "'16:10'"
+          }
+        },
+        {
+          "label": "21:9",
+          "set": {
+            "aspect_ratio": "'21:9'"
+          }
+        },
+        {
+          "label": "32:9",
+          "set": {
+            "aspect_ratio": "'32:9'"
+          }
+        }
+      ],
+      "defaults": {
+        "aspect_ratio": "'auto'"
+      }
+    },
+    {
       "id": "vsync",
       "label": "VSync",
       "help": "On: no tearing. Off: the least delay.",
@@ -206,8 +247,8 @@
     },
     {
       "id": "show_fps",
-      "label": "FPS counter",
-      "help": "A small counter in the top right corner. F2 in the game toggles it too.",
+      "label": "Performance overlay",
+      "help": "Basic: frame rate. Advanced: also frame time, CPU, GPU, memory, temperatures and power. F2 in the game toggles it too.",
       "group": "Display",
       "choices": [
         {
@@ -217,30 +258,23 @@
           }
         },
         {
-          "label": "FPS",
+          "label": "Basic",
           "set": {
             "show_fps_counter": "true",
             "show_fps_counter_detail": "0"
           }
         },
         {
-          "label": "FPS + frame time",
+          "label": "Advanced",
           "set": {
             "show_fps_counter": "true",
             "show_fps_counter_detail": "1"
-          }
-        },
-        {
-          "label": "Detailed (GPU timings)",
-          "set": {
-            "show_fps_counter": "true",
-            "show_fps_counter_detail": "2"
           }
         }
       ],
       "defaults": {
         "show_fps_counter": "false",
-        "show_fps_counter_detail": "2"
+        "show_fps_counter_detail": "0"
       }
     },
     {
@@ -270,6 +304,88 @@
       ],
       "defaults": {
         "scene_msaa": "4"
+      }
+    },
+    {
+      "id": "upscaler",
+      "label": "Upscaler",
+      "help": "Draws the match smaller and rebuilds it from several frames: smooth edges, and faster on weak graphics cards. Replaces MSAA. DLSS needs an NVIDIA GeForce RTX, FSR 4 an AMD Radeon RX 6000 or newer; what your graphics card can't run stays off. Windows only.",
+      "group": "Graphics",
+      "choices": [
+        {
+          "label": "Off",
+          "set": {
+            "upscaler": "'off'"
+          }
+        },
+        {
+          "label": "NVIDIA DLSS",
+          "set": {
+            "upscaler": "'dlss'"
+          }
+        },
+        {
+          "label": "AMD FSR 3",
+          "set": {
+            "upscaler": "'fsr3'"
+          }
+        },
+        {
+          "label": "AMD FSR 4",
+          "set": {
+            "upscaler": "'fsr4'"
+          }
+        },
+        {
+          "label": "Intel XeSS",
+          "set": {
+            "upscaler": "'xess'"
+          }
+        }
+      ],
+      "defaults": {
+        "upscaler": "'off'"
+      }
+    },
+    {
+      "id": "upscaler_mode",
+      "label": "Upscaler quality",
+      "help": "The size the match is drawn at. Native: full size, only smooth edges.",
+      "group": "Graphics",
+      "choices": [
+        {
+          "label": "Native (100%)",
+          "set": {
+            "upscaler_mode": "'native'"
+          }
+        },
+        {
+          "label": "Quality (67%)",
+          "set": {
+            "upscaler_mode": "'quality'"
+          }
+        },
+        {
+          "label": "Balanced (58%)",
+          "set": {
+            "upscaler_mode": "'balanced'"
+          }
+        },
+        {
+          "label": "Performance (50%)",
+          "set": {
+            "upscaler_mode": "'performance'"
+          }
+        },
+        {
+          "label": "Ultra performance (33%)",
+          "set": {
+            "upscaler_mode": "'ultra_performance'"
+          }
+        }
+      ],
+      "defaults": {
+        "upscaler_mode": "'quality'"
       }
     },
     {

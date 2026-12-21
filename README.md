@@ -18,9 +18,10 @@ derived from it (`game/`, `generated/`, `work/`, `out/`) stays local.
 1. Download the [latest release](https://github.com/Simon3Sarkis/fifa-street-3-pc-recomp/releases):
    `windows-x64.zip` for Windows, `linux-x86_64.tar.gz` for Linux and the Steam Deck. Unpack it anywhere.
 2. Start `fifastreet3.exe` (Windows) or `./fifastreet3` (Linux / Steam Deck).
-3. The first time, pick your FIFA Street 3 disc image (.iso) with **Select ISO...** (it's read as it
-   is, nothing is extracted), or an extracted game folder with **Folder...**. Choose the display
-   options and press **Play**.
+3. On Windows a small setup window opens the first time: pick your FIFA Street 3 disc image (.iso) or
+   an extracted game folder, and where to install. It copies the game, builds its shaders and makes
+   the shortcuts, with the icon from your own disc; then press **Play**. Later starts go straight into
+   the game. On Linux, pick the disc image with **Select ISO...** and press **Play**.
 
 **Game versions:** only the NTSC Xbox 360 version (title 4541083B) is tested. Other regions and
 versions are allowed: the launcher says they're untested, and they may not start or may not work
@@ -35,17 +36,22 @@ the launcher backs up (saves only).
 **PC SETTINGS** in the game: a row of the main menu and of the pause menu, built
 into the game's own settings screen like a native PC version (same panel, sounds and animations).
 Pages turn with **LT / RT**, left / right change a value, **Y** (twice) restores every default,
-**B** saves and goes back. Every option's default is the Xbox 360 picture; the help line says
+**B** saves and goes back. The first start fits the resolution and picture shape to your display;
+everything else starts as on the Xbox 360. The help line says
 which ones take effect the next time the game starts. **EXIT GAME**, the last row of both menus,
 closes the game after the game's own Yes / No question.
 - **General:** language (English, French, German, Spanish, Italian; automatic follows your
-  system), graphics quality (Original, Fast, Fastest), FPS counter, updates (see Updating below).
+  system), graphics quality (Original, Fast, Fastest), performance overlay (frame rate; or also
+  frame time, CPU, GPU, memory, temperatures and power), updates (see Updating below).
 - **Display:** screen mode (windowed / borderless / exclusive), display, refresh rate, vsync,
-  aspect ratio (16:9, auto, 16:10, 21:9, 32:9).
+  aspect ratio (auto, 16:9, 16:10, 21:9, 32:9).
 - **Graphics:** anti-aliasing (4x MSAA as on the console, 2x, off), resolution (640 x 360 for weak
   GPUs, 720p as on the console, 1080p, 1440p, 4K up to 8K, sized for the aspect ratio), edge
-  smoothing (FXAA), texture filtering (up to 16x anisotropic), upscaling (bilinear, AMD FSR 1,
-  AMD CAS) with sharpening.
+  smoothing (FXAA), texture filtering (up to 16x anisotropic).
+- **Upscaling:** NVIDIA DLSS, AMD FSR 3, AMD FSR 4 or Intel XeSS (Windows; what your graphics card
+  can't run is greyed out), their quality (native, quality, balanced, performance, ultra
+  performance), and how the picture is fitted to the screen (bilinear, AMD FSR 1, AMD CAS) with
+  sharpening.
 - **Effects:** player shadows (full, simple, off), bloom, depth of field, dark corners.
 - **Performance:** frame rate (automatic: 60 as on the console, or the nearest rate your display
   shows evenly; up to 240, or matched to your display), frame pacing, display type (fixed, or
@@ -60,8 +66,18 @@ closes the game after the game's own Yes / No question.
 
 Left / right change a value, A opens its list. The mouse pointer shows only in the menus.
 
-**Wide screens:** with 16:10, 21:9 or 32:9 you see more of the pitch. In a match the score bar,
-clock and replay box sit at the screen edges; the menus stay 16:9 in the middle.
+**Wide screens:** with 16:10, 21:9 or 32:9 you see more of the pitch, and every screen fills the
+display with the game's own art: menus, pause, replays, goal celebrations, loading screens and
+movies. In a match the score bar, clock and replay box sit at the screen edges.
+
+**DLSS, FSR and XeSS:** the match is drawn smaller and rebuilt at full size from several frames, with
+motion vectors made for the camera, every player and the ball; menus and score stay at full size.
+They replace MSAA. Quality draws 67% of the width and height (4K from 2560 x 1440), Balanced 58%,
+Performance 50%, Ultra performance 33%; Native draws 100% and only smooths the edges. DLSS needs an
+NVIDIA GeForce RTX, FSR 4 an AMD Radeon RX 6000 or newer; FSR 3 and XeSS run on all makers' cards.
+Each needs its maker's file next to the program (`nvngx_dlss.dll`; `amd_fidelityfx_loader_vk.dll` and
+`amd_fidelityfx_upscaler_vk.dll`; `libxess.dll`). They help where the graphics card is the limit: a
+fast card already draws this game's scene in about a millisecond, and there they only cost time.
 
 **Frame rate:** **Automatic** by default: 60 as on the console, and on displays that can't show 60
 evenly the nearest rate above it that they can (72 on 144 Hz, 82.5 on 165 Hz, 75 on 75 Hz). The game

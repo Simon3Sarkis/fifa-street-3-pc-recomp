@@ -7,6 +7,7 @@
 #include <chrono>
 #include <cstdlib>
 #include <future>
+#include <map>
 #include <mutex>
 #include <thread>
 #include <vector>
@@ -37,6 +38,7 @@ struct Session {
   bool requested = false;  // PC SETTINGS was chosen: the next GAME SETTINGS screen is the PC one
   bool open = false;
   std::vector<Row> rows;                   // as shown: in the game's language
+  std::map<std::string, std::string> unavailable_help;  // row key -> what can't be used, and why
   std::vector<std::string> update_choices;  // the Version row's, in English
   std::chrono::steady_clock::time_point defaults_armed{};
 };
@@ -187,6 +189,7 @@ void UpdateAction(std::string_view choice) {
 
 void LoadRows() {
   g.rows.clear();
+  g.unavailable_help.clear();
   if (auto* model = g.model) {
     auto rows = std::make_shared<std::vector<Row>>();
     if (InUi([model, rows]() { *rows = model->Rows(); })) {
@@ -207,13 +210,23 @@ void LoadRows() {
       // on other pages.
       row.page = "General";
     }
+    if (row.key.starts_with("upscal") || row.key == "sharpening") {
+      row.page = "Upscaling";
+    }
+    // What this PC can't use is still listed, greyed out (the screen draws it so: kNotAvailable),
+    // and the help says why.
+    for (size_t i = 0; i < row.unavailable.size() && i < row.choices.size(); ++i) {
+      if (!row.unavailable[i].empty()) {
+        g.unavailable_help[row.key] += fmt::format(" {}: {}", row.choices[i], Tr(row.unavailable[i]));
+      }
+    }
     if (row.key == "quality" && row.choices.back() != "Custom") {
       // Always there: the choices are read once, and changing one setting can lead to it.
       row.choices.push_back("Custom");
     }
   }
   std::stable_sort(g.rows.begin(), g.rows.end(), [](const Row& a, const Row& b) {
-    static constexpr std::string_view kOrder[] = {"General",     "Display", "Graphics",  "Effects",
+    static constexpr std::string_view kOrder[] = {"General", "Display", "Graphics", "Upscaling", "Effects",
                                                   "Performance", "Audio",   "Controller"};
     auto rank = [](const std::string& p) {
       return int(std::find(std::begin(kOrder), std::end(kOrder), p) - std::begin(kOrder));
@@ -224,6 +237,9 @@ void LoadRows() {
     row.page = Tr(row.page);
     row.label = Tr(row.label);
     row.help = Tr(row.help);
+    if (const auto it = g.unavailable_help.find(row.key); it != g.unavailable_help.end()) {
+      row.help += it->second;
+    }
     for (std::string& choice : row.choices) {
       choice = Tr(choice);
     }
@@ -424,6 +440,21 @@ std::optional<std::string> PcSettingsText(std::string_view key) {
   return "";
 }
 
+bool PcSettingsUnavailable(std::string_view text) {
+  std::lock_guard lock(g.mutex);
+  if (!g.open) {
+    return false;
+  }
+  for (const Row& row : g.rows) {
+    for (size_t i = 0; i < row.unavailable.size() && i < row.choices.size(); ++i) {
+      if (!row.unavailable[i].empty() && Upper(row.choices[i]) == text) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
 std::string PcSettingsGet(int32_t id) {
   std::lock_guard lock(g.mutex);
   const Row* row = RowAt(id);
@@ -450,6 +481,10 @@ void PcSettingsSet(int32_t id, std::string_view value) {
     return;
   }
   row.index = index;
+  if (index < int(row.unavailable.size()) && !row.unavailable[index].empty()) {
+    REXLOG_INFO("PC SETTINGS: {} = {} not on this PC", row.key, row.choices[index]);
+    return;  // shown greyed out; the setting stays as it was
+  }
   REXLOG_INFO("PC SETTINGS: {} = {}", row.key, row.choices[index]);
   if (row.key == "update") {
     if (index < int(g.update_choices.size())) {

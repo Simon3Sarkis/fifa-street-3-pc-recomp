@@ -10,6 +10,8 @@
 
 #include <rex/cvar.h>
 #include <rex/logging.h>
+#include <rex/ui/vulkan/upscaler_sdk.h>
+
 
 #if defined(_WIN32)
 #ifndef WIN32_LEAN_AND_MEAN
@@ -31,6 +33,9 @@ REXCVAR_DEFINE_STRING(language, "auto", "FIFA Street 3",
 namespace fs3 {
 
 namespace {
+
+namespace upscaler_sdk = rex::ui::vulkan::upscaler_sdk;
+using Upscaler = upscaler_sdk::Kind;
 
 // The languages on the disc, with the console's numbers for them (XLanguage).
 struct Language {
@@ -136,6 +141,46 @@ std::vector<rex::ui::SettingsModel::GameOption> GameOptions() {
   toggle("effect_depth_of_field", "Depth of field",
          "Blurs what the camera isn't focused on, in replays and close-ups.");
   toggle("effect_vignette", "Dark corners", "Darkens the corners of the picture (vignette).");
+  // The temporal upscalers, with what this graphics card can't run greyed out.
+  auto unavailable = [](Upscaler kind) {
+    return [kind]() -> std::string {
+      switch (upscaler_sdk::GetState(kind)) {
+        case upscaler_sdk::State::kAvailable:
+          return "";
+        case upscaler_sdk::State::kChecking:
+          return "Checking your graphics card.";
+        case upscaler_sdk::State::kNoRuntime:
+          return "Its file isn't in the game's folder.";
+        default:
+          return kind == Upscaler::kDlss   ? "Needs an NVIDIA GeForce RTX graphics card."
+                 : kind == Upscaler::kFsr4 ? "Needs an AMD Radeon RX 6000 or newer graphics card."
+                                           : "Needs a newer graphics card or driver.";
+      }
+    };
+  };
+  Option upscaler = {
+      "upscaler", "upscaler", "Graphics", "Upscaler",
+      "Smooth edges, and faster on weak graphics cards: draws the match smaller and rebuilds it from "
+      "several frames. Replaces MSAA.",
+      false,
+      {{"Off", "off", "The picture is drawn at its full size.", {}},
+       {"NVIDIA DLSS", "dlss", "NVIDIA GeForce RTX graphics cards.", {}, unavailable(Upscaler::kDlss)},
+       {"AMD FSR 3", "fsr3", "Any graphics card.", {}, unavailable(Upscaler::kFsr3)},
+       {"AMD FSR 4", "fsr4", "AMD Radeon RX 6000 and newer.", {}, unavailable(Upscaler::kFsr4)},
+       {"Intel XeSS", "xess", "Any recent graphics card, best on Intel Arc.", {},
+        unavailable(Upscaler::kXess)}}};
+  upscaler.restart_if = MsaaRunning;
+  options.push_back(std::move(upscaler));
+  options.push_back(
+      {"upscaler_mode", "upscaler_mode", "Graphics", "Upscaler quality",
+       "The size the match is drawn at. Native: 100%, only smooths edges. Quality: 67%. Balanced: 58%. "
+       "Performance: 50%. Ultra performance: 33%.",
+       false,
+       {{"Native", "native", "100%: anti-aliasing only, no gain in speed.", {}},
+        {"Quality", "quality", "67% of the width and height (4K from 2560 x 1440).", {}},
+        {"Balanced", "balanced", "58% (4K from 2227 x 1253).", {}},
+        {"Performance", "performance", "50% (4K from 1920 x 1080).", {}},
+        {"Ultra performance", "ultra_performance", "33% (4K from 1280 x 720).", {}}}});
   return options;
 }
 

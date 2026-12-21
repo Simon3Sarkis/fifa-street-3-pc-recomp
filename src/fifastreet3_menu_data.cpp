@@ -120,7 +120,8 @@ struct Archive {
 void InstallMenuChanges(rex::filesystem::VirtualFileSystem* vfs) {
   const bool pictures = REXCVAR_GET(button_pictures) != "xbox";
   const bool entry_wanted = REXCVAR_GET(pc_settings_entry);
-  if (!vfs || (!pictures && !entry_wanted)) {
+  const bool background_wanted = WideSide() > 0.0f;
+  if (!vfs || (!pictures && !entry_wanted && !background_wanted)) {
     return;
   }
   rex::filesystem::Entry* entry = vfs->ResolvePath(kArchive);
@@ -156,7 +157,10 @@ void InstallMenuChanges(rex::filesystem::VirtualFileSystem* vfs) {
         movie.menu = m >= std::size(kButtonArtMovies);
         const std::string_view wanted =
             movie.menu ? kMenuMovies[m - std::size(kButtonArtMovies)] : kButtonArtMovies[m];
-        if ((movie.menu ? entry_wanted : pictures) && std::string_view(name, length) == wanted &&
+        const bool active = !movie.menu                ? pictures
+                            : wanted == kBackgroundMovie ? background_wanted
+                                                         : entry_wanted;
+        if (active && std::string_view(name, length) == wanted &&
             movie.packed.empty() && size < (4u << 20)) {
           movie.name = std::string(wanted);
           movie.offset = offset;
@@ -181,6 +185,9 @@ void InstallMenuChanges(rex::filesystem::VirtualFileSystem* vfs) {
         std::lock_guard lock(movie.mutex);
         g_menu_fail_line = 0;
         const bool ok = !movie.Patched(art).empty();
+        if (movie.name == kBackgroundMovie) {
+          g_background_extended = ok;
+        }
         if (ok || !movie.menu) {
           REXLOG_INFO("menu data: {} version {}: {}", movie.name, int(art),
                       ok ? "ready" : "unchanged");

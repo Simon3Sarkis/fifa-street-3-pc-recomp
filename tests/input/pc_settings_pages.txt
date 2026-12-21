@@ -28,6 +28,8 @@
 +900   snap b7
 +100   trigger L 1.0 150
 +900   snap b8
++100   trigger L 1.0 150
++900   snap b9
 +100   press Y 150
 +900   press Y 150
 +1200  trigger R 1.0 150

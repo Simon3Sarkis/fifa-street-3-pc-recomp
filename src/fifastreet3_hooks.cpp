@@ -27,13 +27,16 @@
 #include <rex/hook.h>
 #include <rex/logging.h>
 #include <rex/thread.h>
+#include <rex/ui/vulkan/upscaler_sdk.h>
 #include <rex/ui/window.h>
 
 // Generated declarations and the REX_LOAD/STORE and indirect-call macros used by hooks that
 // reproduce recompiled code.
 #include "generated/default/fifastreet3_init.h"
 
+#include "fifastreet3_display.h"
 #include "fifastreet3_menu_script.h"
+#include "fifastreet3_options.h"
 #include "fifastreet3_pc_settings.h"
 
 #if defined(_WIN32)
@@ -363,8 +366,8 @@ void StartWatch(uint8_t* membase) {
 // constants c0-c3 (x' = x * 2/1280 - 1, y' = y * -2/720 + 1), uploaded through
 // SetVertexShaderConstantF (sub_82506F88) from one call site (0x824BBADC). That matrix is scaled so
 // the stage keeps its shape, centred: 16:9 menus and HUD, art past the stage edges still drawn.
-REXCVAR_DEFINE_STRING(aspect_ratio, "16:9", "FIFA Street 3",
-                      "Picture shape: 16:9 (original), auto (the display's), 16:10, 21:9, 32:9, or "
+REXCVAR_DEFINE_STRING(aspect_ratio, "auto", "FIFA Street 3",
+                      "Picture shape: auto (the display's), 16:9 (original), 16:10, 21:9, 32:9, or "
                       "any W:H. Wider screens see more to the sides; the menus and HUD keep 16:9")
     .lifecycle(rex::cvar::Lifecycle::kRequiresRestart);
 // Low-end GPUs: draw the game below its 720p (the picture is scaled up to the window). 0 = the
@@ -417,6 +420,8 @@ thread_local uint32_t g_apt_path[8] = {};  // debug: the object at each depth
 // The goal screen's full-screen art (see sub_8233A638) is being drawn: scaled to cover the screen.
 thread_local bool g_apt_cover_now = false;
 constexpr uint32_t kLevelMatchOverlays = 0x404B;  // in-match overlays (score bar, replay box, goals)
+constexpr uint32_t kLevelTitle = 0x404A;          // title, legal and loading art
+constexpr uint32_t kMovieTitle = 0x000B;          // inside it, the title screen
 constexpr uint32_t kMovieScoreBar = 0x4015;        // inside it, only drawn during a match
 constexpr uint32_t kMovieGoalScreen = 0x401F;      // inside it, the goal scorer screen
 // The 2D vertex buffer (sub_821C6860 reserves, sub_821C6750 adds batches): vertices from this
@@ -436,16 +441,8 @@ double RequestedAspect() {
     return 0.0;
   }
   if (text == "auto") {
-    const auto displays = rex::ui::EnumerateDisplays();
-    if (displays.empty()) {
-      return 0.0;
-    }
-    int index = rex::cvar::Query<int32_t>("monitor") - 1;
-    if (index < 0 || index >= int(displays.size())) {
-      index = 0;
-    }
-    const auto& d = displays[size_t(index)];
-    return d.width > 0 && d.height > 0 ? double(d.width) / double(d.height) : 0.0;
+    int width = 0, height = 0;
+    return fs3::DisplaySize(width, height) ? double(width) / double(height) : 0.0;
   }
   // "21:9" is the marketing name of 64:27 (2560 x 1080) displays.
   if (text == "21:9") {
@@ -470,6 +467,17 @@ void StoreFloat(uint8_t* base, uint32_t address, float value) {
   REX_STORE_U32(address, bits);
 }
 }  // namespace
+
+REXCVAR_DEFINE_BOOL(wide_menu_art, true, "FIFA Street 3",
+                    "Wide screens: continue the menus' artwork to the sides instead of black bars")
+    .lifecycle(rex::cvar::Lifecycle::kRequiresRestart);
+
+namespace fs3 {
+float WideSide() {
+  const double aspect = REXCVAR_GET(wide_menu_art) ? std::min(RequestedAspect(), 4.0) : 0.0;
+  return aspect > double(kStageAspect) + 0.01 ? float((kStageH * aspect - kStageW) * 0.5) : 0.0f;
+}
+}  // namespace fs3
 
 REXCVAR_DEFINE_BOOL(fs3_debug_no_pixel_cap, false, "FIFA Street 3/Debug",
                     "Testing: no 1920 x 1080 pixel cap on wide render sizes");
@@ -578,6 +586,13 @@ REX_HOOK_RAW(sub_8223A218) {
   }
 }
 
+namespace {
+std::atomic<bool> g_msaa_running{false};
+}
+bool fs3::MsaaRunning() {
+  return g_msaa_running;
+}
+
 REX_HOOK_RAW(sub_82249600) {
   __imp__sub_82249600(ctx, base);
 #if defined(_WIN32)
@@ -588,10 +603,16 @@ REX_HOOK_RAW(sub_82249600) {
     StartWatch(base);
   }
 #endif
-  if (const int32_t msaa = REXCVAR_GET(scene_msaa); msaa < 4) {
+  // The upscalers smooth the edges themselves and need the scene without MSAA.
+  const auto upscaler = rex::ui::vulkan::upscaler_sdk::ParseKind(rex::cvar::GetFlagByName("upscaler"));
+  const bool upscaled = upscaler != rex::ui::vulkan::upscaler_sdk::Kind::kOff &&
+                        rex::ui::vulkan::upscaler_sdk::HasRuntime(upscaler);
+  const int32_t msaa = upscaled ? 0 : REXCVAR_GET(scene_msaa);
+  if (msaa < 4) {
     REX_STORE_U32(kMsaaTypeAddress, msaa >= 2 ? 1 : 0);
     REXLOG_INFO("fs3: scene MSAA {}", msaa >= 2 ? "2x" : "off");
   }
+  g_msaa_running = msaa >= 2;
   const uint32_t width = REX_LOAD_U32(0x8269E7A4);
   const uint32_t height = REX_LOAD_U32(0x8269E7A8);
   double aspect = RequestedAspect();
@@ -692,8 +713,8 @@ std::string GuestChain(PPCContext& ctx, uint8_t* base, int depth_max) {
 // 2D overlay interface (the manager object + 0x88), used by the HUD and in-game menus:
 //   sub_821C6860(iface, n): reserve n vertices (24 bytes each) in the locked dynamic buffer
 //                           (iface + 0x70 = locked pointer, + 0x74 = vertices used)
-//   sub_821C6750(iface, type, first, count, texture, a, b): add a draw batch (type 1 =
-//                           triangle list of `count` triangles, 0 = line list)
+//   sub_821C6750(iface, type, first, count, texture, a, b): add a draw batch of `count`
+//                           vertices (type 1 = triangle list, 0 = line list), at most 800 a frame
 //   sub_821C67E0(iface, ...): add a text item
 // sub_821C6860(iface, n): reserve n vertices (24 bytes: x y z colour u v) in the 2D vertex
 // buffer (iface + 0x70, locked on first use each frame; iface + 0x74 = vertices used).
@@ -715,14 +736,207 @@ REXCVAR_DEFINE_BOOL(fs3_debug_log_hud_anchor, false, "FIFA Street 3/Debug",
                     "Log each HUD element placed at the screen edges (wide screens)")
     .lifecycle(rex::cvar::Lifecycle::kHotReload);
 
+// The menus' artwork on wide screens, if its script couldn't be changed to show more of it
+// (PatchBackground in fifastreet3_menu_script.cpp; normally it is). The game draws a 16:9 stage in
+// tiles that end exactly at the stage's edges. Past the edges the same tiles are drawn again as a
+// reflection at the edge, so every line and colour joins up. The pieces themselves are cut at the
+// edge (some splashes reach past it), so the reflection is all that is out there.
+namespace {
+constexpr uint32_t kLevelBackground = 0x4009;
+constexpr uint32_t kMaxBatches = 800;  // sub_821C6750 drops the rest
+
+struct Vertex2D {
+  float x, y, z, u, v;
+  uint32_t color;
+};
+Vertex2D LoadVertex2D(uint8_t* base, uint32_t address) {
+  return {LoadFloat(base, address),      LoadFloat(base, address + 4),
+          LoadFloat(base, address + 8),  LoadFloat(base, address + 16),
+          LoadFloat(base, address + 20), uint32_t(REX_LOAD_U32(address + 12))};
+}
+void StoreVertex2D(uint8_t* base, uint32_t address, const Vertex2D& p) {
+  StoreFloat(base, address, p.x);
+  StoreFloat(base, address + 4, p.y);
+  StoreFloat(base, address + 8, p.z);
+  REX_STORE_U32(address + 12, p.color);
+  StoreFloat(base, address + 16, p.u);
+  StoreFloat(base, address + 20, p.v);
+}
+Vertex2D Mix(const Vertex2D& a, const Vertex2D& b, float t) {
+  Vertex2D r{a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, a.z + (b.z - a.z) * t,
+             a.u + (b.u - a.u) * t, a.v + (b.v - a.v) * t, 0};
+  for (int shift = 0; shift < 32; shift += 8) {
+    const float ca = float((a.color >> shift) & 0xFF), cb = float((b.color >> shift) & 0xFF);
+    r.color |= uint32_t(std::lround(ca + (cb - ca) * t)) << shift;
+  }
+  return r;
+}
+// Keeps the part of the polygon where the coordinate is at least (sign 1) or at most (-1) limit.
+void Clip(std::vector<Vertex2D>& polygon, float Vertex2D::*axis, float limit, float sign) {
+  std::vector<Vertex2D> out;
+  for (size_t i = 0; i < polygon.size(); ++i) {
+    const Vertex2D &a = polygon[i], &b = polygon[(i + 1) % polygon.size()];
+    const float da = (a.*axis - limit) * sign, db = (b.*axis - limit) * sign;
+    if (da >= 0.0f) {
+      out.push_back(a);
+    }
+    if ((da > 0.0f && db < 0.0f) || (da < 0.0f && db > 0.0f)) {
+      out.push_back(Mix(a, b, da / (da - db)));
+      out.back().*axis = limit;
+    }
+  }
+  polygon.swap(out);
+}
+// The 2D vertex buffer's size in vertices (the size field of the locked D3D buffer's fetch
+// constant), or 0 if it doesn't look like one.
+uint32_t Capacity2D(uint8_t* base, uint32_t iface) {
+  const uint32_t which = REX_LOAD_U32(iface + 0x78 + 20) & 1;
+  const uint32_t size = REX_LOAD_U32(iface + 0x78 + which * 32 + 36 + 0x1C) & 0x03FFFFFC;
+  return size / 24;
+}
+}  // namespace
+
+REX_EXTERN(__imp__sub_821C6860);
+REX_EXTERN(__imp__sub_821C6750);
+
+namespace {
+void ContinueArt(PPCContext& ctx, uint8_t* base, float shift) {
+  const uint32_t iface = ctx.r3.u32, first = ctx.r5.u32, count = ctx.r6.u32;
+  const uint32_t buffer = REX_LOAD_U32(iface + 0x70);
+  thread_local std::vector<Vertex2D> middle, sides, polygon;
+  middle.clear();
+  sides.clear();
+  auto emit = [](std::vector<Vertex2D>& out, const std::vector<Vertex2D>& p) {
+    for (size_t i = 2; i < p.size(); ++i) {
+      out.push_back(p[0]);
+      out.push_back(p[i - 1]);
+      out.push_back(p[i]);
+    }
+  };
+  float Vertex2D::*axis = &Vertex2D::x;
+  const float size = kStageW;
+  for (uint32_t i = 0; i + 3 <= count; i += 3) {
+    const Vertex2D t[3] = {LoadVertex2D(base, buffer + (first + i) * 24),
+                           LoadVertex2D(base, buffer + (first + i + 1) * 24),
+                           LoadVertex2D(base, buffer + (first + i + 2) * 24)};
+    const float low = std::min({t[0].*axis, t[1].*axis, t[2].*axis});
+    const float high = std::max({t[0].*axis, t[1].*axis, t[2].*axis});
+    if (low <= 1.0f - shift && high >= size + shift - 1.0f) {
+      middle.insert(middle.end(), t, t + 3);  // a fade over the whole screen
+      continue;
+    }
+    polygon.assign(t, t + 3);
+    if (low < 0.0f) {
+      Clip(polygon, axis, 0.0f, 1.0f);
+    }
+    if (high > size) {
+      Clip(polygon, axis, size, -1.0f);
+    }
+    emit(middle, polygon);
+    for (int side = 0; side < 2; ++side) {
+      if (side == 0 ? (low >= shift || high <= 0.0f) : (high <= size - shift || low >= size)) {
+        continue;
+      }
+      polygon.assign(t, t + 3);
+      Clip(polygon, axis, side == 0 ? 0.0f : size, side == 0 ? 1.0f : -1.0f);
+      Clip(polygon, axis, side == 0 ? shift : size - shift, side == 0 ? -1.0f : 1.0f);
+      for (auto& p : polygon) {
+        p.*axis = (side == 0 ? 0.0f : 2.0f * size) - p.*axis;
+      }
+      emit(sides, polygon);
+    }
+  }
+  middle.insert(middle.end(), sides.begin(), sides.end());
+  const uint32_t used = REX_LOAD_U32(iface + 0x74), capacity = Capacity2D(base, iface);
+  static std::atomic<uint32_t> most_used{0};
+  if (used + middle.size() > most_used.load(std::memory_order_relaxed) + 2000) {
+    most_used = used + uint32_t(middle.size());
+    REXLOG_INFO("fs3: 2D art {} vertices of {}, {} batches of {}", most_used.load(), capacity,
+                uint32_t(REX_LOAD_U32(iface + 0xDC)), kMaxBatches);
+  }
+  if (middle.empty()) {
+    return;
+  }
+  // Room for what the rest of the frame needs is kept (the game itself doesn't check).
+  if (used + middle.size() + 4096 > capacity) {
+    __imp__sub_821C6750(ctx, base);
+    return;
+  }
+  const PPCContext saved = ctx;
+  ctx.r4.u64 = middle.size();
+  __imp__sub_821C6860(ctx, base);
+  uint32_t address = ctx.r3.u32;
+  ctx = saved;
+  for (const auto& p : middle) {
+    StoreVertex2D(base, address, p);
+    address += 24;
+  }
+  ctx.r5.u64 = used;
+  ctx.r6.u64 = middle.size();
+  __imp__sub_821C6750(ctx, base);
+}
+
+// The title screen is one painting of the stage's size (logo, players and all). Its edges fade
+// into the moving background behind it, which covers the whole screen.
+void FadeEdges(PPCContext& ctx, uint8_t* base, bool wide) {
+  const uint32_t iface = ctx.r3.u32, first = ctx.r5.u32, count = ctx.r6.u32;
+  const uint32_t buffer = REX_LOAD_U32(iface + 0x70);
+  float Vertex2D::*axis = wide ? &Vertex2D::x : &Vertex2D::y;
+  const float size = wide ? kStageW : kStageH, reach = wide ? 220.0f : 60.0f;
+  constexpr int kSteps = 10;
+  std::vector<Vertex2D> out, polygon;
+  float cuts[2 * kSteps + 2];
+  for (int i = 0; i <= kSteps; ++i) {
+    cuts[i] = reach * float(i) / kSteps;
+    cuts[2 * kSteps + 1 - i] = size - cuts[i];
+  }
+  for (uint32_t i = 0; i + 3 <= count; i += 3) {
+    for (int c = 0; c + 1 < int(std::size(cuts)); ++c) {
+      polygon.clear();
+      for (uint32_t k = 0; k < 3; ++k) {
+        polygon.push_back(LoadVertex2D(base, buffer + (first + i + k) * 24));
+      }
+      Clip(polygon, axis, cuts[c], 1.0f);
+      Clip(polygon, axis, cuts[c + 1], -1.0f);
+      for (auto& p : polygon) {
+        const float t = std::clamp(std::min(p.*axis, size - p.*axis) / reach, 0.0f, 1.0f);
+        const float alpha = float(p.color >> 24) * t * t * (3.0f - 2.0f * t);
+        p.color = (p.color & 0x00FFFFFF) | (uint32_t(std::lround(alpha)) << 24);
+      }
+      for (size_t k = 2; k < polygon.size(); ++k) {
+        out.insert(out.end(), {polygon[0], polygon[k - 1], polygon[k]});
+      }
+    }
+  }
+  const uint32_t used = REX_LOAD_U32(iface + 0x74);
+  if (out.empty() || used + out.size() + 4096 > Capacity2D(base, iface)) {
+    __imp__sub_821C6750(ctx, base);
+    return;
+  }
+  const PPCContext saved = ctx;
+  ctx.r4.u64 = out.size();
+  __imp__sub_821C6860(ctx, base);
+  uint32_t address = ctx.r3.u32;
+  ctx = saved;
+  for (const auto& p : out) {
+    StoreVertex2D(base, address, p);
+    address += 24;
+  }
+  ctx.r5.u64 = used;
+  ctx.r6.u64 = out.size();
+  __imp__sub_821C6750(ctx, base);
+}
+}  // namespace
+
 REX_HOOK_RAW(sub_821C6750) {
   // Wide (or tall) screens: some 2D art has to cover the whole screen, scaled from the centre.
   //  - untextured quads covering the stage (the pause dim, fades): stretched;
   //  - textured quads covering the stage in the in-match layer (replay haze, wipes): scaled
   //    evenly until they cover the screen, so the art keeps its shape;
   //  - the goal screen's full-screen art (g_apt_cover_now): scaled evenly the same way, every
-  //    piece, so they stay together; its score splat, badge and text stay as they are.
-  // Menus keep their 16:9 art.
+  //    piece, so they stay together; its score splat, badge and text stay as they are;
+  //  - tall screens (16:10): the picture behind the menus, the same way. Wide ones show more of
+  //    it instead (PatchBackground, ContinueArt). The title painting: FadeEdges.
   const float shift_x = g_hud_shift_x.load(std::memory_order_relaxed);
   const float shift_y = g_hud_shift_y.load(std::memory_order_relaxed);
   const uint32_t buffer = REX_LOAD_U32(ctx.r3.u32 + 0x70);
@@ -730,12 +944,15 @@ REX_HOOK_RAW(sub_821C6750) {
     const bool textured = ctx.r7.u32 != 0;
     const bool match_layer = g_apt_layer == kLevelMatchOverlays;
     const bool goal_screen = match_layer && g_apt_movie == kMovieGoalScreen;
-    const uint32_t first = ctx.r5.u32, triangles = ctx.r6.u32;
+    const bool tall_menu = shift_y > 0.0f && REXCVAR_GET(wide_menu_art);
+    const bool title = g_apt_layer == kLevelTitle && g_apt_movie == kMovieTitle;
+    const bool menu_picture = tall_menu && g_apt_layer == kLevelBackground;
+    const uint32_t first = ctx.r5.u32, vertices = ctx.r6.u32;
     const float stretch_x = (kStageW + 2.0f * shift_x) / kStageW;
     const float stretch_y = (kStageH + 2.0f * shift_y) / kStageH;
     const float cover = std::max(stretch_x, stretch_y);
-    for (uint32_t q = 0; q + 1 < triangles && q < 512; q += 2) {
-      const uint32_t index = first + q * 3;
+    for (uint32_t q = 0; q + 6 <= vertices && q < 1536; q += 6) {
+      const uint32_t index = first + q;
       if (index < g_2d_fresh_from) {
         continue;
       }
@@ -752,7 +969,8 @@ REX_HOOK_RAW(sub_821C6750) {
       if (covers_stage && !textured) {
         sx = stretch_x;
         sy = stretch_y;
-      } else if ((covers_stage && match_layer) || (goal_screen && g_apt_cover_now)) {
+      } else if ((covers_stage && (match_layer || (tall_menu && !title))) || (goal_screen && g_apt_cover_now) ||
+                 menu_picture) {
         sx = sy = cover;
       } else {
         continue;
@@ -763,11 +981,11 @@ REX_HOOK_RAW(sub_821C6750) {
         StoreFloat(base, v + 4, kStageH * 0.5f + (LoadFloat(base, v + 4) - kStageH * 0.5f) * sy);
       }
     }
-    g_2d_fresh_from = std::max(g_2d_fresh_from, first + triangles * 3);
+    g_2d_fresh_from = std::max(g_2d_fresh_from, first + vertices);
   }
   if (REXCVAR_GET(fs3_debug_log_big_2d)) {
     const uint32_t buffer = REX_LOAD_U32(ctx.r3.u32 + 0x70);
-    const uint32_t vertices = ctx.r6.u32 * (ctx.r4.u32 == 1 ? 3 : 2);
+    const uint32_t vertices = ctx.r6.u32;
     float x0 = 1e9f, x1 = -1e9f, y0 = 1e9f, y1 = -1e9f;
     for (uint32_t i = 0; buffer && i < std::min(vertices, 4096u); ++i) {
       const uint32_t v = buffer + (ctx.r5.u32 + i) * 24;
@@ -775,7 +993,8 @@ REX_HOOK_RAW(sub_821C6750) {
       y0 = std::min(y0, LoadFloat(base, v + 4)); y1 = std::max(y1, LoadFloat(base, v + 4));
     }
     static std::set<std::tuple<uint32_t, int, int, int, int>> seen;
-    if ((x1 - x0 >= 800.0f || g_apt_movie == kMovieGoalScreen) &&
+    if ((x1 - x0 >= 800.0f || g_apt_movie == kMovieGoalScreen || g_apt_layer == 0x4009 ||
+         g_apt_layer == 0x404A) &&
         seen.emplace(ctx.r7.u32, int(x0) / 8, int(x1) / 8, int(y0) / 8, int(y1) / 8).second) {
       REXLOG_INFO("fs3 big batch: layer {:04X} movie {:04X} type {} count {} tex {:08X} "
                   "x {:.0f}..{:.0f} y {:.0f}..{:.0f} in_match {} path {:08X} {:08X} {:08X} {:08X} "
@@ -790,7 +1009,7 @@ REX_HOOK_RAW(sub_821C6750) {
     const uint32_t iface = ctx.r3.u32;
     const uint32_t type = ctx.r4.u32, first = ctx.r5.u32, count = ctx.r6.u32;
     const uint32_t buffer = REX_LOAD_U32(iface + 0x70);
-    const uint32_t vertices = count * (type == 1 ? 3 : 2);
+    const uint32_t vertices = count;
     float x0 = 1e9f, x1 = -1e9f, y0 = 1e9f, y1 = -1e9f;
     std::string v0;
     if (buffer) {
@@ -811,7 +1030,85 @@ REX_HOOK_RAW(sub_821C6750) {
                 type, first, count, uint32_t(ctx.r7.u32), x0, x1, y0, y1, v0,
                 GuestChain(ctx, base, 4));
   }
+  if (shift_x > 0.0f && g_apt_layer == kLevelBackground && ctx.r4.u32 == 1 && buffer &&
+      ctx.r6.u32 >= 3 && ctx.r6.u32 <= 1536 && REXCVAR_GET(wide_menu_art) &&
+      !fs3::g_background_extended) {
+    ContinueArt(ctx, base, shift_x);
+    return;
+  }
+  if ((shift_x > 0.0f || shift_y > 0.0f) && g_apt_layer == kLevelTitle &&
+      g_apt_movie == kMovieTitle && ctx.r4.u32 == 1 && ctx.r6.u32 == 6 && ctx.r7.u32 && buffer &&
+      REXCVAR_GET(wide_menu_art)) {
+    float x0 = 1e9f, x1 = -1e9f, y0 = 1e9f, y1 = -1e9f;
+    for (uint32_t i = 0; i < 6; ++i) {
+      const uint32_t v = buffer + (ctx.r5.u32 + i) * 24;
+      x0 = std::min(x0, LoadFloat(base, v)), x1 = std::max(x1, LoadFloat(base, v));
+      y0 = std::min(y0, LoadFloat(base, v + 4)), y1 = std::max(y1, LoadFloat(base, v + 4));
+    }
+    if (std::abs(x0) < 1.0f && std::abs(y0) < 1.0f && std::abs(x1 - kStageW) < 2.0f &&
+        std::abs(y1 - kStageH) < 2.0f) {
+      FadeEdges(ctx, base, shift_x > 0.0f);
+      return;
+    }
+  }
   __imp__sub_821C6750(ctx, base);
+}
+
+// Movies (rw::movie::VideoRenderer): one quad (four vertices x y z u v, filled by sub_822139E8) over
+// the 16:9 stage. On other screens it is enlarged evenly until it covers them (at 21:9 an eighth
+// is cut off at the top and at the bottom). On much wider ones the height grows only half as much
+// above 1.4, so the EA SPORTS BIG logo stays whole at 32:9 (18% wider than it should be there).
+namespace {
+thread_local bool g_movie_quad_fill = false;
+thread_local uint32_t g_movie_vertices = 0;
+}  // namespace
+
+REX_EXTERN(__imp__sub_824FD540);
+REX_HOOK_RAW(sub_824FD540) {  // lock a vertex buffer
+  __imp__sub_824FD540(ctx, base);
+  if (g_movie_quad_fill) {
+    g_movie_vertices = ctx.r3.u32;
+  }
+}
+REX_EXTERN(__imp__sub_822139E8);
+REX_HOOK_RAW(sub_822139E8) {
+  g_movie_vertices = 0;
+  g_movie_quad_fill = true;
+  __imp__sub_822139E8(ctx, base);
+  g_movie_quad_fill = false;
+  const uint32_t quad = g_movie_vertices;
+  const float scale =
+      std::max((kStageW + 2.0f * g_hud_shift_x) / kStageW, (kStageH + 2.0f * g_hud_shift_y) / kStageH);
+  if (!quad || scale <= 1.0f || !REXCVAR_GET(wide_menu_art)) {
+    return;
+  }
+  float x0 = 1e9f, x1 = -1e9f, y0 = 1e9f, y1 = -1e9f;
+  for (uint32_t v = quad; v < quad + 80; v += 20) {
+    x0 = std::min(x0, LoadFloat(base, v)), x1 = std::max(x1, LoadFloat(base, v));
+    y0 = std::min(y0, LoadFloat(base, v + 4)), y1 = std::max(y1, LoadFloat(base, v + 4));
+  }
+  if (x0 > 1.0f || y0 > 1.0f || x1 < kStageW - 1.0f || y1 < kStageH - 1.0f) {
+    return;  // a small one
+  }
+  const float wide = (kStageW + 2.0f * g_hud_shift_x) / kStageW;
+  const float scale_y = wide > 1.4f ? 1.4f + (wide - 1.4f) * 0.5f : scale;
+  for (uint32_t v = quad; v < quad + 80; v += 20) {
+    StoreFloat(base, v, kStageW * 0.5f + (LoadFloat(base, v) - kStageW * 0.5f) * scale);
+    StoreFloat(base, v + 4, kStageH * 0.5f + (LoadFloat(base, v + 4) - kStageH * 0.5f) * scale_y);
+  }
+}
+
+// The game's text maker for its menus (r3: +0x24 colour, +0x44 the text): a PC SETTINGS choice this PC
+// can't use is drawn greyed out on the selected (light on red) row.
+REX_EXTERN(__imp__sub_82524328);
+REX_HOOK_RAW(sub_82524328) {
+  constexpr uint32_t kColor = 0x24, kString = 0x44;
+  const uint32_t text = ctx.r3.u32 ? uint32_t(REX_LOAD_U32(ctx.r3.u32 + kString)) : 0u;
+  if (text && REX_LOAD_U32(ctx.r3.u32 + kColor) == 0xFFE6E6E6 &&
+      fs3::PcSettingsUnavailable(reinterpret_cast<const char*>(base + text))) {
+    REX_STORE_U32(ctx.r3.u32 + kColor, 0xFFAA7070);
+  }
+  __imp__sub_82524328(ctx, base);
 }
 
 REX_HOOK_RAW(sub_821C67E0) {

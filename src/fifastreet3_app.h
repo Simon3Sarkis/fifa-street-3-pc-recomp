@@ -18,6 +18,8 @@
 #include <rex/ui/window.h>
 #include <rex/ui/windowed_app_context.h>
 
+#include "fifastreet3_display.h"
+#include "fifastreet3_install.h"
 #include "fifastreet3_launcher.h"
 #include "fifastreet3_options.h"
 #include "fifastreet3_menu_script.h"
@@ -90,12 +92,27 @@ class FifaStreet3App : public rex::ReXApp {
         paths.cache_root = data_dir / "cache";
       }
     }
+    // First start (Windows): the setup window. The game itself has no window before it.
+    if (!fs3::RunSetup(exe_dir, fs3::IsScriptedRun(), &paths.game_data_root, paths.cache_root)) {
+      std::exit(0);
+    }
+    game_path_ = paths.game_data_root;
   }
 
-  // The launcher: shown before the game unless turned off or the run is scripted. Without a valid
-  // game it is shown anyway, so the player can pick their disc image.
+  // Just the game's name: no version or build numbers.
+  std::string GetWindowTitle() const override { return "FIFA Street 3"; }
+
+  // The shaders are built for the render size the game will use.
+  void OnBuildShaders() override {
+    fs3::MatchDisplayResolution();
+    fs3::PlanRenderSize();
+  }
+
+  // The settings window before the game: only when turned on (launcher), or without a valid game where
+  // there is no setup window (Linux), so the player can pick their disc image.
   std::optional<rex::PathConfig> OnFinalizePaths(
       const rex::PathConfig& defaults, std::function<void(rex::PathConfig)> resume) override {
+    fs3::MatchDisplayResolution();
     const bool game_ok = fs3::CheckGame(defaults.game_data_root).ok;
     if (fs3::IsScriptedRun() || (game_ok && !REXCVAR_GET(launcher)) || !imgui_drawer()) {
       fs3::ResolveLanguage();
@@ -130,6 +147,7 @@ class FifaStreet3App : public rex::ReXApp {
     auto play = [this, defaults, resume](const std::filesystem::path& game) {
       rex::PathConfig paths = defaults;
       paths.game_data_root = game;
+      game_path_ = game;
       // After the launcher's last frame: the runtime starts outside the UI drawer.
       app_context().CallInUIThreadDeferred([this, paths, resume]() {
         launcher_.reset();
@@ -144,6 +162,7 @@ class FifaStreet3App : public rex::ReXApp {
         app_context().QuitFromUIThread();
       });
     };
+    launcher_shown_ = true;
     launcher_ = std::make_unique<rex::ui::LauncherDialog>(imgui_drawer(), window(),
                                                           std::move(options), fs3::CheckGame,
                                                           std::move(play), std::move(quit));
@@ -160,6 +179,7 @@ class FifaStreet3App : public rex::ReXApp {
     if (!window()) {
       return;  // build_shaders
     }
+    fs3::ApplyGameIcon(window()->GetNativeWindowHandle(), game_path_);
     // No mouse pointer over the game (it is played with a controller or the keyboard).
     SetPointerVisible(false);
     // PC SETTINGS, in the game's own menus: the settings the launcher has, used on the UI thread.
@@ -169,8 +189,12 @@ class FifaStreet3App : public rex::ReXApp {
     if (fs3::UpdateCheckOffered()) {
       config.update_check_cvar = "update_check";
     }
+    if (!launcher_shown_) {
+      fs3::StartUpdateCheck();  // PC SETTINGS > GENERAL shows what it finds
+    }
     config.in_game = true;
     config.game_options = fs3::GameOptions();
+    config.default_values = fs3::NativeResolution;
     settings_ = std::make_unique<rex::ui::SettingsModel>(window(), std::move(config));
     fs3::SetPcSettingsModel(settings_.get(), [this](std::function<void()> task) {
       app_context().CallInUIThreadDeferred(std::move(task));
@@ -194,6 +218,8 @@ class FifaStreet3App : public rex::ReXApp {
     }
   }
 
+  std::filesystem::path game_path_;
+  bool launcher_shown_ = false;
   std::unique_ptr<rex::ui::LauncherDialog> launcher_;
   std::unique_ptr<rex::ui::SettingsModel> settings_;
 

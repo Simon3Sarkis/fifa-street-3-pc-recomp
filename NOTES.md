@@ -904,6 +904,46 @@ audio check by ear, saves reloaded, 2-player.
     - Built on Linux (WSL), not run there; not measured on the Steam Deck.
     - Tests: `tests/input/pc_settings_pages.txt` (every page, the preset and Custom; any language,
       needs --hid_virtual_pad), `effects_ab.txt` (paused match: clears and effects toggled).
+34. **2026-12-21, a PC game from the first start: setup window, display resolution, wide art, upscalers.**
+    - **Setup** (`fifastreet3_install.cpp`, SDK `native_setup`): the first start asks for the disc image
+      and a folder, copies game and port, builds the shaders, makes shortcuts; then no window before the
+      game. Icon from the player's TITLEIMAGE.PNG, window title "FIFA Street 3". Proof:
+      `tools/setup_proof.ps1` (shortcuts go to a work folder).
+    - **First start at the display's size** (`fifastreet3_display.cpp`): 720p or 1080p mode x render scale,
+      the smallest that covers the display; aspect ratio now Auto by default. A resolution the player
+      picked is never touched.
+    - **Every screen fills 21:9, 32:9 and 16:10** with the game's own art: the menus' background movie
+      shows more of its strips (PatchBackground), title and movies are enlarged, replay haze and goal
+      screens cover the screen, the HUD sits at the edges.
+    - **DLSS, FSR 3 / 4, XeSS** (SDK `command_processor_upscaler.cpp`, `upscaler_sdk.cpp`). The game has
+      no motion vectors, so they are made: depth + the cameras of two frames (camera matrix in vertex
+      constants c0-c3), and the players and the ball drawn once more with their vertices of now and a
+      frame ago. The players are skinned by the GPU into two alternating buffers, so the old ones are
+      still there; the ball's matrix is in c4-c7. Camera-only vectors smeared fast players.
+      The scene is drawn into the top left part of its own render targets and the result written back
+      over them, so bloom, final pass and HUD run at full size unchanged.
+    - **Trap: pictures bigger than the EDRAM are drawn in parts** (sub_82248F18: 1920 x 1080 and
+      2560 x 720 in a left and a right half, each resolved before the next is drawn). The upscalers
+      silently never ran there, and the pictures looked fine, as nothing had changed: look for the
+      log line "Upscaler: ... part(s)". Now the parts are collected in the input image, their resolves
+      held back (register snapshot), then the whole is upscaled and each part put back and resolved.
+      Paused picture against no upscaler: 0.3-0.7 of 255 on average, no step at the seam. Tested with
+      DLSS, FSR 3 and XeSS at 1080p, 21:9 (up to 5112 x 2160) and 32:9, goals and replays included.
+    - Needs MSAA off (more than one sample per pixel can't be upscaled): off at start while an upscaler is set;
+      switching one on in a game started with MSAA works from the next start (the help says so).
+    - What this PC can't use is greyed out with the reason (`GameOption::Value::unavailable`). In the
+      game's menu the colour is set in its text maker (sub_82524328, params +0x24 colour, +0x44 text).
+    - **Cost, RTX 4090 at 4K, paused match, GPU time of a frame:** no anti-aliasing 6.3 ms, 4x MSAA 7.2,
+      FSR 3 quality 7.2, DLSS / XeSS quality 7.8. The scene itself is only 1.3 ms there, so upscaling
+      gains nothing on such a card; it buys smooth edges for about the price of MSAA. A gain on weak
+      cards is expected, not measured (no test on the PC's small iGPU: the owner's rule).
+    - **Trap: `vkCmdCopyBufferToImage` is slow on NVIDIA** (over 1 ms for a 4K depth image). Writing the
+      result back with a full-screen draw halved the upscalers' cost (2.5 -> 1.2 ms). The game's own
+      copies of render targets at 3x scale take the same path: 2.9 of the 6.3 ms.
+      `vulkan_storage_image_texture_loads=true` made the frame 8% shorter (7.4 -> 6.8 ms); not switched
+      on: other makers' cards not measured.
+    - Not tested: FSR 4 (no supported AMD card here), Vulkan validation layer (not installed), Linux has
+      no upscalers (the makers' files are for Windows).
 
 ## Test loop
 

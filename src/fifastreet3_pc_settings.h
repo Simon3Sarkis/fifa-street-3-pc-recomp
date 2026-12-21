@@ -34,6 +34,8 @@ std::optional<std::string> PcSettingsText(std::string_view key);
 
 // GetSetting / SetSetting for the PC screen's setting ids.
 std::string PcSettingsGet(int32_t id);
+// `text` is a choice of the open PC screen that this PC can't use.
+bool PcSettingsUnavailable(std::string_view text);
 void PcSettingsSet(int32_t id, std::string_view value);
 
 }  // namespace fs3

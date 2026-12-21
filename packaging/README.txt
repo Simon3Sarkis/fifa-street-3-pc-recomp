@@ -13,9 +13,11 @@ You need your own copy of the game. No game files are included.
 Starting it
 -----------
 - Windows: run fifastreet3.exe. Linux / Steam Deck: run ./fifastreet3
-- The first time, pick your FIFA Street 3 disc image (.iso) with "Select ISO...". It is read as it
-  is; nothing is extracted. Or pick an extracted game folder with "Folder...", or put the .iso
-  next to the program, and it is found by itself.
+- Windows: the first time a small setup window asks for your FIFA Street 3 disc image (.iso) or an
+  extracted game folder, and where to install. It copies the game, builds its shaders and makes the
+  shortcuts. Later starts go straight into the game. An .iso put next to the program is found by
+  itself and played without installing.
+- Linux: pick the disc image with "Select ISO..." (it is read as it is) or a folder with "Folder...".
 - Only the NTSC Xbox 360 version (title 4541083B) is tested. Other regions and versions are
   allowed, but they may not start or may not work correctly. Reports welcome (attach the newest
   file from logs\, it names the version).
@@ -24,18 +26,21 @@ Starting it
 
 Options
 -------
-Before the game: the launcher screen. In the game: PC SETTINGS, a row of the main menu and of
-the pause menu, in the game's own settings screen. LT / RT turn the pages, left / right change a
-value, Y (twice) restores every default, B saves and goes back. Every option's default is the
-Xbox 360 picture. EXIT GAME, the last row of both menus, closes the game (it asks first).
+PC SETTINGS, a row of the main menu and of the pause menu, in the game's own settings screen. LT / RT turn the pages, left / right change a
+value, Y (twice) restores every default, B saves and goes back. The first start fits the resolution
+and picture shape to your display; everything else starts as on the Xbox 360. EXIT GAME, the last row of both menus, closes the game (it asks first).
 - General: language (automatic = your system's, English, French, German, Spanish, Italian),
-  graphics quality (Original, Fast, Fastest: see Weak PCs), FPS counter (off / FPS / FPS + frame
-  time / detailed), updates (see Updating below).
+  graphics quality (Original, Fast, Fastest: see Weak PCs), performance overlay (off, basic =
+  frame rate, advanced = also frame time, CPU, GPU, memory, temperatures and power), updates (see Updating below).
 - Display: screen mode, display, refresh rate, vsync, aspect ratio.
 - Graphics: anti-aliasing (4x MSAA as on the console, 2x, off), resolution (from 640 x 360 for weak
   GPUs through 720p as on the console, 1080p, 1440p and 4K up to 8K; the sizes follow the aspect
   ratio), edge smoothing (off, FXAA, FXAA extreme), texture filtering (game default, 2x-16x
-  anisotropic), upscaling (bilinear, AMD FSR 1, AMD CAS) with sharpening.
+  anisotropic).
+- Upscaling: NVIDIA DLSS, AMD FSR 3, AMD FSR 4, Intel XeSS (Windows; greyed out if your graphics card
+  can't run it or its file isn't next to the program), their quality (67% of the width and height
+  down to 33%, or 100% for smooth edges only), and how the picture is fitted to the screen (bilinear,
+  AMD FSR 1, AMD CAS) with sharpening.
 - Effects: player shadows (full, simple = only under the feet, off), bloom, depth of field, dark
   corners.
 - Performance: frame rate (automatic: 60 as on the console, or the nearest rate your display shows
@@ -51,9 +56,9 @@ Xbox 360 picture. EXIT GAME, the last row of both menus, closes the game (it ask
 Language, anti-aliasing, resolution, vsync, aspect ratio, frame rate, new shaders, speakers, button pictures and HD
 haptics take effect the next time the game starts (the help line says so); the rest at once.
 
-Aspect ratio: 16:9 (original), Auto (your display), 16:10, 21:9 or 32:9. Wider shapes show more
-of the pitch. In a match the score bar, clock and replay box sit at the screen edges; the menus
-stay 16:9 in the middle.
+Aspect ratio: Auto (your display), 16:9 (original), 16:10, 21:9 or 32:9. Wider shapes show more
+of the pitch, and every screen fills the display with the game's own art. In a match the score bar,
+clock and replay box sit at the screen edges.
 
 Resolution: everything is drawn at the size picked, the HUD and menus too, so 1440p and 4K are
 sharp all over (the game's 720p or 1080p mode drawn 2x-4x larger).
