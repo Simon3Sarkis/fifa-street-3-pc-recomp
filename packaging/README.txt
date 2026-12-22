@@ -35,8 +35,7 @@ and picture shape to your display; everything else starts as on the Xbox 360. EX
 - Display: screen mode, display, refresh rate, vsync, aspect ratio.
 - Graphics: anti-aliasing (4x MSAA as on the console, 2x, off), resolution (from 640 x 360 for weak
   GPUs through 720p as on the console, 1080p, 1440p and 4K up to 8K; the sizes follow the aspect
-  ratio), edge smoothing (off, FXAA, FXAA extreme), texture filtering (game default, 2x-16x
-  anisotropic).
+  ratio), texture filtering (game default, 2x-16x anisotropic).
 - Upscaling: NVIDIA DLSS, AMD FSR 3, AMD FSR 4, Intel XeSS (Windows; greyed out if your graphics card
   can't run it or its file isn't next to the program), their quality (67% of the width and height
   down to 33%, or 100% for smooth edges only), and how the picture is fitted to the screen (bilinear,
@@ -52,13 +51,26 @@ and picture shape to your display; everything else starts as on the Xbox 360. EX
 - Controller: vibration (off, 25-200%), trigger effects (DualSense resistance, or the triggers
   vibrate with the game: DualSense and Xbox One / Series), light bar colour (DualSense,
   DualShock 4), stick deadzone (for drifting sticks), button pictures (auto, Xbox, PlayStation,
-  Nintendo), Nintendo buttons (by position as on an Xbox pad, or by label: A confirms).
+  Nintendo, keyboard), Nintendo buttons (by position as on an Xbox pad, or by label: A confirms).
 Language, anti-aliasing, resolution, vsync, aspect ratio, frame rate, new shaders, speakers, button pictures and HD
 haptics take effect the next time the game starts (the help line says so); the rest at once.
 
+Mouse and keyboard
+------------------
+Mouse, in the menus: the option under the pointer is highlighted; click chooses, right click goes
+back, the wheel moves. The pointer goes away when a controller is used.
+Keyboard, next to any controller (without one, the game shows these keys instead of the buttons):
+- W A S D: move. Arrow keys: right stick (drags); in the menus they move too.
+- K, Space or Enter: A (pass, tackle; choose). L or Backspace: B (shoot; back).
+- J: X (lob). I: Y (flick, juggle). Q: LT (face up). E or Shift: RT (sprint).
+- U: LB (switch player). O: RB (gamebreaker). R or Tab: Back (instant replay).
+- Esc: Start (pause); in the menus, back. F / V: press the sticks. 1 2 3 4: D-pad.
+To change a key, put its line from fifastreet3.toml, for example keybind_a = "K,Space,Return", into
+fifastreet3.user.toml.
+
 Aspect ratio: Auto (your display), 16:9 (original), 16:10, 21:9 or 32:9. Wider shapes show more
-of the pitch, and every screen fills the display with the game's own art. In a match the score bar,
-clock and replay box sit at the screen edges.
+of the pitch, and every screen fills the display with the game's own art. In a match the score
+bar and clock stay at the top in the middle; what the game puts at a side moves out to the edge.
 
 Resolution: everything is drawn at the size picked, the HUD and menus too, so 1440p and 4K are
 sharp all over (the game's 720p or 1080p mode drawn 2x-4x larger).

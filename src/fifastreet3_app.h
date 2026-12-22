@@ -23,6 +23,7 @@
 #include "fifastreet3_launcher.h"
 #include "fifastreet3_options.h"
 #include "fifastreet3_menu_script.h"
+#include "fifastreet3_mouse.h"
 #include "fifastreet3_pc_settings.h"
 #include "fifastreet3_shader_prep.h"
 #include "fifastreet3_update.h"
@@ -180,8 +181,18 @@ class FifaStreet3App : public rex::ReXApp {
       return;  // build_shaders
     }
     fs3::ApplyGameIcon(window()->GetNativeWindowHandle(), game_path_);
-    // No mouse pointer over the game (it is played with a controller or the keyboard).
+    // The pointer shows once the mouse moves (fifastreet3_mouse.h).
     SetPointerVisible(false);
+    fs3::StartMouse(window(), static_cast<rex::input::InputSystem*>(runtime()->input_system()),
+                    [this]() {
+                      fs3::PictureRect picture;
+                      auto* graphics = runtime() ? runtime()->graphics_system() : nullptr;
+                      if (auto* presenter = graphics ? graphics->presenter() : nullptr) {
+                        const auto r = presenter->GetLastGuestOutputPaintRect();
+                        picture = {float(r.x), float(r.y), float(r.width), float(r.height)};
+                      }
+                      return picture;
+                    });
     // PC SETTINGS, in the game's own menus: the settings the launcher has, used on the UI thread.
     rex::ui::SettingsModel::Config config;
     config.settings_path = fs3::UserSettingsPath();
@@ -225,6 +236,7 @@ class FifaStreet3App : public rex::ReXApp {
 
  public:
   ~FifaStreet3App() override {
+    fs3::StopMouse();
     fs3::SetExitGame({});
     fs3::SetPcSettingsModel(nullptr, {});
   }

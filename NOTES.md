@@ -945,6 +945,36 @@ audio check by ear, saves reloaded, 2-player.
     - Not tested: FSR 4 (no supported AMD card here), Vulkan validation layer (not installed), Linux has
       no upscalers (the makers' files are for Windows).
 
+35. **2026-12-21, mouse and keyboard, sharper menu art, FXAA gone.**
+    - **Pointer.** `fifastreet3_mouse.cpp` draws it (a red brush arrow, no game art) as a hardware cursor
+      of 1/18 of the picture's height, sees the window's mouse events and adds presses to user 0's pad
+      (SDK `InputSystem::SetGuestPadHook`). Any controller input hides it; in a match it goes after 1.5 s.
+    - **What is under it** only the menus know, so a script does it: `fifastreet3_mouse_script.h`,
+      ActionScript-like, compiled at start (`fifastreet3_menu_compiler.cpp`) and added to the end of the
+      first frame of `data/fe/main.big`, which stays loaded all the time. It reads the screen's own lists
+      (`_global.gMainScreen`, `gFM`, `gStdPopup`, `gTicker`) and moves them with the game's own Up / Down /
+      Left / Right events. It talks to the port through `ltxt('@..')` (see the top of that file).
+    - `_global.gSM.m_file` is `blank.swf` on the title screen AND in a match; the script tells them apart by
+      whether `loading.swf` came since the main menu. `gBackground._visible` is true in both.
+    - The game's extension objects (`FS3_Audio`) can't be overridden from a script; the extra sounds of a
+      move by several steps are dropped natively (`sub_821D0138`).
+    - **Keyboard** on by default (`mnk_mode`, keys in the runtime toml). In the menus Esc = B, arrow keys =
+      D-pad, Enter = START on the title; what Esc does is settled when it goes down, or the Esc that pauses
+      a match would leave the pause menu at once. icons.big is read once per run, so the pictures (keys or
+      buttons) are chosen at start: keys if no controller is connected then.
+    - RefPack padding: simple pictures pack 87 KB too small; the entry must keep its size, so matches are
+      written out in full until it fits (`RefPackCompress`, `unpacked`).
+    - **Sharper menus:** the two UI pixel shaders magnify their textures along edges instead of bilinear
+      (`texture_sharp_magnification_ps`, FSR 1's method, in the shader translator). Only art that is enlarged changes. GPU
+      cost on an RTX 4090 (`vulkan_gpu_timestamp_trace_frames`): line-ups at 1440p 0.24 -> 1.07 ms, at 720p
+      0.19 -> 0.27 ms; in a match nothing measurable. Not measured on the Steam Deck. Off:
+      `texture_sharp_magnification_ps = "none"`.
+    - **FXAA removed:** it ran on the finished picture, so it blurred menus and HUD too. A saved
+      `swap_post_effect` no longer has a setting.
+    - Tests: `set fs3_debug_mouse x,y` (menu units), `@x,y` (window pixels), `click`, `right`, `up`, `down`;
+      `set mnk_debug_keys W,Shift` holds keys without the window's focus, `none` releases them.
+      button_art_test needs `fifastreet3_menu_compiler.cpp` and a stub for `WideSide()`.
+
 ## Test loop
 
 - `tools/iterate.ps1 [-RunSeconds N] [-SkipCodegen] [-SkipBuild]`: codegen, build, copy DLLs + config,

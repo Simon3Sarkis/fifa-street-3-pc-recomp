@@ -1,4 +1,4 @@
-// fifastreet3 - button pictures for PlayStation and Nintendo controllers.
+// fifastreet3 - button pictures for PlayStation and Nintendo controllers and for the keyboard.
 //
 // The game's button pictures are small images in its menu archive (data/fe/fe.big). This redraws
 // the letters on them (A -> cross, LB -> L1, ...) in the player's own data while the game reads
@@ -9,6 +9,7 @@
 
 #include <cstdint>
 #include <span>
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -19,6 +20,17 @@ enum class ButtonArt {
   kPlayStation,       // cross, circle, square, triangle, L1 / R1 / L2 / R2, Create, Options
   kNintendoPosition,  // Switch letters of the buttons at the Xbox positions (A is the B button)
   kNintendoLabel,     // Switch letters as the game names them (Nintendo buttons by label)
+  kKeyboard,          // the keys that stand for the buttons (KeyNames)
+};
+
+// The key of each button, as its picture shows it: up to four letters or digits, or an arrow
+// ("^", "v", "<", ">"). Directions: up, left, down, right.
+struct KeyNames {
+  std::string a = "K", b = "L", x = "J", y = "I", back = "R", start = "ESC";
+  std::string lb = "U", rb = "O", lt = "Q", rt = "E", l3 = "F", r3 = "V";
+  std::string left_stick[4] = {"W", "A", "S", "D"};
+  std::string right_stick[4] = {"^", "<", "v", ">"};
+  std::string dpad[4] = {"1", "2", "3", "4"};
 };
 
 // The fe.big entries with button pictures.
@@ -29,7 +41,10 @@ inline constexpr std::string_view kButtonArtMovies[] = {
 // bytes, exactly. Empty if nothing changes, the data isn't the expected one or
 // it doesn't fit (the game's own pictures stay).
 std::vector<uint8_t> PatchButtonMovie(std::string_view name, std::span<const uint8_t> packed,
-                                      ButtonArt art);
+                                      ButtonArt art, const KeyNames& keys = {});
+
+// By how many bytes the last changed entry didn't fit, for the test.
+extern int g_art_over;
 
 // EA RefPack (0x10FB). Empty on bad data.
 std::vector<uint8_t> RefPackDecompress(const uint8_t* data, size_t size);

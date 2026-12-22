@@ -55,11 +55,37 @@ draw_resolution_scaled_half_pixel_offset = false
 #   unless a draw really reads or overwrites memory written since the last barrier: render passes
 #   per frame 182 -> 82 in the paused scene.
 vulkan_memexport_barrier_elision = true
+
+# Menu art, player pictures and text are 1280x720 pictures. Drawn larger, they are rebuilt along
+# their edges for the screen's resolution instead of being blurred. These are the pixel shaders
+# that draw them (the menus' and HUD's pictures, their font). No effect at 1280x720.
+texture_sharp_magnification_ps = "46775A150E59DF7C,A3E5A62B58D84E03"
 # - Resolve single-sampled 32bpp targets in one dispatch, defer resolve clears into the next render
 #   pass, reuse unchanged texture descriptor sets.
 vulkan_direct_resolve_fast32 = true
 vulkan_deferred_resolve_clears = true
 vulkan_reuse_transient_texture_descriptors = true
+
+# Keyboard, next to any controller. WASD moves; J K L I lie like X A B Y on a controller; Q and E are
+# LT and RT; the arrow keys are the right stick, and move through the menus. In the menus Esc goes
+# back and Enter chooses (fifastreet3_mouse.cpp). The first key of each is the one the game shows.
+mnk_mode = true
+keybind_a = "K,Space,Return"
+keybind_b = "L,Backspace"
+keybind_x = "J"
+keybind_y = "I"
+keybind_left_shoulder = "U"
+keybind_right_shoulder = "O"
+keybind_left_trigger = "Q"
+keybind_right_trigger = "E,Shift"
+keybind_lstick_press = "F"
+keybind_rstick_press = "V"
+keybind_dpad_up = "1"
+keybind_dpad_left = "2"
+keybind_dpad_down = "3"
+keybind_dpad_right = "4"
+keybind_back = "R,Tab"
+keybind_start = "Escape"
 
 # Controllers: enumerate devices at most once a second instead of on every input call (the game asks
 # for all four users every frame). Under Proton each enumeration is a blocking device I/O round trip

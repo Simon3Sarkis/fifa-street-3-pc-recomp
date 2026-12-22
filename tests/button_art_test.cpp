@@ -54,13 +54,13 @@ int main(int argc, char** argv) {
       std::printf("%s: packed %u, repacked %zu, round trip %s\n", name.c_str(), size, again.size(),
                   round ? "ok" : "BAD");
       bad += !round;
-      for (int art = 1; art <= 3; ++art) {
+      for (int art = 1; art <= 4; ++art) {
         const auto t0 = std::chrono::steady_clock::now();
         const auto out = fs3::PatchButtonMovie(name, packed, fs3::ButtonArt(art));
         const auto ms =
             std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0)
                 .count();
-        std::printf("  art %d: %s, %.0f ms\n", art, out.empty() ? "not changed" : "patched", ms);
+        std::printf("  art %d: %s, %.0f ms, %d over\n", art, out.empty() ? "not changed" : "patched", ms, fs3::g_art_over);
         if (out.empty())
           continue;
         const auto data = fs3::RefPackDecompress(out.data(), out.size());

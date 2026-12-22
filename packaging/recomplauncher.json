@@ -610,35 +610,6 @@
       }
     },
     {
-      "id": "anti_aliasing",
-      "label": "Edge smoothing",
-      "help": "FXAA smooths jagged edges in the finished picture; a little softer.",
-      "group": "Graphics",
-      "choices": [
-        {
-          "label": "Off (original)",
-          "set": {
-            "swap_post_effect": "'none'"
-          }
-        },
-        {
-          "label": "FXAA",
-          "set": {
-            "swap_post_effect": "'fxaa'"
-          }
-        },
-        {
-          "label": "FXAA (extreme)",
-          "set": {
-            "swap_post_effect": "'fxaa_extreme'"
-          }
-        }
-      ],
-      "defaults": {
-        "swap_post_effect": "'none'"
-      }
-    },
-    {
       "id": "player_shadows",
       "label": "Player shadows",
       "help": "Full: as on the console. Simple: only the soft shadow under the feet.",

@@ -19,11 +19,14 @@
 #include <string>
 
 #include "fifastreet3_button_art.h"
+#include "fifastreet3_menu_asm.h"
+#include "fifastreet3_mouse_script.h"
 
 namespace fs3 {
 
 // The source line of the check that stopped the last failed patch (for the log).
 int g_menu_fail_line = 0;
+std::string g_menu_fail_text;
 
 namespace {
 
@@ -40,109 +43,6 @@ uint32_t BE32(const uint8_t* p) {
 void PutBE32(uint8_t* p, uint32_t v) {
   p[0] = uint8_t(v >> 24), p[1] = uint8_t(v >> 16), p[2] = uint8_t(v >> 8), p[3] = uint8_t(v);
 }
-
-enum Op : uint8_t {
-  kEnd = 0x00,
-  kNot = 0x12,
-  kPop = 0x17,
-  kGetVariable = 0x1C,
-  kSetVariable = 0x1D,
-  kTrace = 0x26,
-  kDefineLocal = 0x3C,
-  kCallFunction = 0x3D,
-  kNewObject = 0x40,
-  kInitArray = 0x42,
-  kInitObject = 0x43,
-  kAdd = 0x47,
-  kLess = 0x48,
-  kEquals = 0x49,
-  kToNumber = 0x4A,
-  kDup = 0x4C,
-  kGetMember = 0x4E,
-  kSetMember = 0x4F,
-  kIncrement = 0x50,
-  kCallMethod = 0x52,
-  kGotoFrame = 0x81,
-  kSetRegister = 0x87,
-  kConstantPool = 0x88,
-  kDefineFunction2 = 0x8E,
-  kPush = 0x96,
-  kJump = 0x99,
-  kDefineFunction = 0x9B,
-  kIf = 0x9D,
-  kLabel = 0xFF,  // Asm only: a place jumps go to
-};
-
-// Constant types in the table.
-enum : uint32_t {
-  kString = 1,
-  kUndefined = 3,
-  kRegister = 4,
-  kBool = 5,
-  kFloat = 6,
-  kInteger = 7,
-  kPoolString = 8
-};
-
-struct Constant {
-  uint32_t type, value;
-  bool operator==(const Constant&) const = default;
-  bool operator<(const Constant& o) const {
-    return type != o.type ? type < o.type : value < o.value;
-  }
-};
-
-// A pushed value in new code: a string (from the movie's pool, added if new) or a constant.
-struct Val {
-  std::string text;
-  std::optional<Constant> constant;
-};
-Val S(std::string_view text) { return {std::string(text), std::nullopt}; }
-Val I(int32_t v) { return {{}, Constant{kInteger, uint32_t(v)}}; }
-Val R(uint32_t r) { return {{}, Constant{kRegister, r}}; }
-Val B(bool v) { return {{}, Constant{kBool, v ? 1u : 0u}}; }
-Val Zero() { return {{}, Constant{kFloat, 0}}; }
-
-// New script code: pushes, plain ops, jumps to labels, function definitions.
-struct Asm {
-  struct Item {
-    uint8_t op = 0;
-    std::vector<Val> push;  // kPush
-    std::string label;      // kLabel: its name; kJump / kIf / kDefineFunction: where to / end
-  };
-  std::vector<Item> items;
-  Asm& Push(std::initializer_list<Val> v) {
-    items.push_back({kPush, v, {}});
-    return *this;
-  }
-  Asm& Op(std::initializer_list<uint8_t> ops) {
-    for (uint8_t o : ops) {
-      items.push_back({o, {}, {}});
-    }
-    return *this;
-  }
-  Asm& If(std::string label) {
-    items.push_back({kIf, {}, std::move(label)});
-    return *this;
-  }
-  Asm& Jump(std::string label) {
-    items.push_back({kJump, {}, std::move(label)});
-    return *this;
-  }
-  Asm& Label(std::string label) {
-    items.push_back({kLabel, {}, std::move(label)});
-    return *this;
-  }
-  // `function name() {` ... Label(end): the body is what comes between.
-  Asm& Function(std::string name, std::string end) {
-    items.push_back({kDefineFunction, {S(name)}, std::move(end)});
-    return *this;
-  }
-  // ltxt(key) with its result left on the stack.
-  Asm& Ltxt(std::string_view key) {
-    return Push({S(key), I(1), S("ltxt")}).Op({kCallFunction});
-  }
-};
 
 struct Instruction {
   uint8_t op = 0;
@@ -381,7 +281,7 @@ class Movie {
       } else if (item.op == kJump || item.op == kIf) {
         i.operands.resize(4);
       } else if (item.op == kDefineFunction) {
-        // A copy of one of the script's own definitions, with a new name and no parameters.
+        // A copy of one of the script's own definitions, with a new name and parameters.
         const auto model = std::find_if(code_.begin(), code_.end(), [](const Instruction& d) {
           return d.op == kDefineFunction;
         });
@@ -393,7 +293,24 @@ class Movie {
         std::memcpy(&data_[text], name.c_str(), name.size() + 1);
         i.operands = model->operands;
         PutBE32(&i.operands[0], text);
-        PutBE32(&i.operands[4], 0);
+        const uint32_t parameters = uint32_t(item.push.size()) - 1;
+        PutBE32(&i.operands[4], parameters);
+        if (parameters) {
+          const uint32_t list = Allocate(parameters * 4);
+          if (!list) {
+            return Fail(__LINE__), std::nullopt;
+          }
+          for (uint32_t k = 0; k < parameters; ++k) {
+            const std::string& parameter = item.push[k + 1].text;
+            const uint32_t at = Allocate(uint32_t(parameter.size()) + 1);
+            if (!at) {
+              return Fail(__LINE__), std::nullopt;
+            }
+            std::memcpy(&data_[at], parameter.c_str(), parameter.size() + 1);
+            PutBE32(&data_[list + k * 4], at);
+          }
+          PutBE32(&i.operands[8], list);
+        }
       }
       const auto it = code_.insert(where, std::move(i));
       if (!first) {
@@ -458,6 +375,23 @@ class Movie {
   void Set(uint32_t id, Constant c) {
     PutBE32(&constants_[table_ + size_t(id) * 8], c.type);
     PutBE32(&constants_[table_ + size_t(id) * 8 + 4], c.value);
+  }
+
+  // `count` more table entries for new code (at the end of the constants).
+  bool MoreIds(uint32_t count) {
+    const uint32_t at = (uint32_t(constants_.size()) + 7) & ~7u, old = table_;
+    if (!GrowEntry(1, (table_count_ + count) * 8 + 8)) {
+      return Fail(__LINE__);
+    }
+    std::memcpy(&constants_[at], &constants_[old], size_t(table_count_) * 8);
+    std::memset(&constants_[old], 0, size_t(table_count_) * 8);
+    string_room_.pop_back();  // GrowEntry counted it as room for strings
+    table_ = at;
+    for (uint32_t i = 0; i < count; ++i) {
+      free_ids_.push_back(table_count_ + count - 1 - i);
+    }
+    table_count_ += count;
+    return true;
   }
 
   // The body of the function `name`: its first instruction and the one after it.
@@ -661,6 +595,8 @@ class Movie {
             p = body + length;
             break;
           }
+          case 0x9A:  // GetURL2 (main.big): no operands here
+            break;
           case 0x81: case 0x87: case 0x8B: case 0x8C: case 0x99: case 0x9D: case 0x9F:
           case 0xA1: case 0xA4: case 0xA5: case 0xA6: case 0xA7: case 0xB4:
             p = Align(p) + 4;
@@ -1414,6 +1350,15 @@ bool PatchBackground(Movie& m, float side) {
   return m.WriteScript();
 }
 
+// The mouse: the script goes to the end of the main movie's first frame.
+bool PatchMain(Movie& m) {
+  const auto script = CompileScript(kMouseScript, &g_menu_fail_text);
+  if (!script) {
+    return Fail(__LINE__);
+  }
+  return m.MoreIds(2048) && m.Emit(std::prev(m.code().end()), *script) && m.WriteScript();
+}
+
 }  // namespace
 
 std::atomic<bool> g_background_extended{false};
@@ -1430,10 +1375,13 @@ std::vector<uint8_t> PatchMenuMovie(std::string_view name, std::span<const uint8
   const bool settings = name == kMenuMovies[2] || name == kMenuMovies[3];
   const bool pause = name == kMenuMovies[1];
   const bool background = name == kBackgroundMovie;
-  if (!movie.GrowEntry(0, settings ? 12288 : pause ? 16384 : 1024) || !movie.GrowEntry(1, 1024)) {
+  const bool main = name == kMainMovie;
+  if (!movie.GrowEntry(0, main ? 106496 : settings ? 12288 : pause ? 16384 : 1024) ||
+      !movie.GrowEntry(1, main ? 4096 : 1024)) {
     return {};
   }
-  if (!(background                 ? PatchBackground(movie, WideSide())
+  if (!(main                        ? PatchMain(movie)
+        : background                ? PatchBackground(movie, WideSide())
         : settings                  ? PatchGameSettings(movie)
         : name == kMenuMovies[0] ? PatchMainMenu(movie)
                                  : PatchPauseMenu(movie)) ||

@@ -4,7 +4,9 @@
 
 #include <algorithm>
 #include <array>
+#include <cctype>
 #include <cstring>
+#include <utility>
 #include <functional>
 #include <map>
 #include <memory>
@@ -23,8 +25,9 @@
 #include "fifastreet3_menu_script.h"
 
 REXCVAR_DEFINE_STRING(button_pictures, "auto", "FIFA Street 3",
-                      "Button pictures in the game: auto (the first connected controller's), xbox "
-                      "(original), playstation, nintendo")
+                      "Button pictures in the game: auto (the first connected controller's; the "
+                      "keyboard's keys with none), xbox (original), playstation, nintendo, "
+                      "keyboard")
     .lifecycle(rex::cvar::Lifecycle::kRequiresRestart);
 
 REXCVAR_DEFINE_BOOL(pc_settings_entry, true, "FIFA Street 3",
@@ -32,6 +35,7 @@ REXCVAR_DEFINE_BOOL(pc_settings_entry, true, "FIFA Street 3",
                     "menus; the settings are then only in the launcher and the settings file)")
     .lifecycle(rex::cvar::Lifecycle::kRequiresRestart);
 
+REXCVAR_DECLARE(bool, menu_mouse);
 
 namespace fs3 {
 
@@ -48,6 +52,12 @@ ButtonArt WantedArt() {
   std::string kind = REXCVAR_GET(button_pictures);
   if (kind == "auto") {
     kind = rex::input::sdl::FirstPadFamily();
+    if (kind.empty() && rex::cvar::Query<bool>("mnk_mode")) {
+      kind = "keyboard";
+    }
+  }
+  if (kind == "keyboard") {
+    return ButtonArt::kKeyboard;
   }
   if (kind == "playstation") {
     return ButtonArt::kPlayStation;
@@ -59,6 +69,51 @@ ButtonArt WantedArt() {
   return ButtonArt::kXbox;
 }
 
+// A key bind's first key, as a picture shows it.
+std::string KeyName(const char* bind) {
+  std::string key = rex::cvar::Query<std::string>(bind);
+  key = key.substr(0, key.find(','));
+  if (const size_t plus = key.rfind('+'); plus != std::string::npos && plus + 1 < key.size()) {
+    key = key.substr(plus + 1);
+  }
+  std::erase(key, ' ');
+  static constexpr std::pair<std::string_view, std::string_view> kShort[] = {
+      {"Up", "^"},         {"Down", "v"},      {"Left", "<"},      {"Right", ">"},
+      {"Escape", "ESC"},   {"Return", "ENT"},  {"Space", "SPC"},   {"Backspace", "BSP"},
+      {"Control", "CTRL"}, {"Shift", "SHFT"},  {"PageUp", "PGUP"}, {"PageDown", "PGDN"},
+  };
+  for (const auto& [name, text] : kShort) {
+    if (key == name) {
+      return std::string(text);
+    }
+  }
+  if (key.starts_with("Numpad")) {
+    key = "N" + key.substr(6);
+  }
+  key.resize(std::min<size_t>(key.size(), 3));
+  for (char& c : key) {
+    c = char(std::toupper(uint8_t(c)));
+  }
+  return key;
+}
+
+KeyNames KeyNamesFromBinds() {
+  KeyNames n;
+  n.a = KeyName("keybind_a"), n.b = KeyName("keybind_b");
+  n.x = KeyName("keybind_x"), n.y = KeyName("keybind_y");
+  n.back = KeyName("keybind_back"), n.start = KeyName("keybind_start");
+  n.lb = KeyName("keybind_left_shoulder"), n.rb = KeyName("keybind_right_shoulder");
+  n.lt = KeyName("keybind_left_trigger"), n.rt = KeyName("keybind_right_trigger");
+  n.l3 = KeyName("keybind_lstick_press"), n.r3 = KeyName("keybind_rstick_press");
+  static constexpr const char* kDirections[] = {"up", "left", "down", "right"};
+  for (int i = 0; i < 4; ++i) {
+    const std::string direction = kDirections[i];
+    n.left_stick[i] = KeyName(("keybind_lstick_" + direction).c_str());
+    n.right_stick[i] = KeyName(("keybind_rstick_" + direction).c_str());
+    n.dpad[i] = KeyName(("keybind_dpad_" + direction).c_str());
+  }
+  return n;
+}
 
 // One entry of the archive that is changed.
 struct Movie {
@@ -77,7 +132,10 @@ struct Movie {
     auto it = patched.find(art);
     if (it == patched.end()) {
       it = patched.emplace(art, menu ? PatchMenuMovie(name, packed)
-                                     : PatchButtonMovie(name, packed, art)).first;
+                                     : PatchButtonMovie(name, packed, art,
+                                                        art == ButtonArt::kKeyboard
+                                                            ? KeyNamesFromBinds()
+                                                            : KeyNames{})).first;
     }
     return it->second;
   }
@@ -121,7 +179,8 @@ void InstallMenuChanges(rex::filesystem::VirtualFileSystem* vfs) {
   const bool pictures = REXCVAR_GET(button_pictures) != "xbox";
   const bool entry_wanted = REXCVAR_GET(pc_settings_entry);
   const bool background_wanted = WideSide() > 0.0f;
-  if (!vfs || (!pictures && !entry_wanted && !background_wanted)) {
+  const bool mouse_wanted = REXCVAR_GET(menu_mouse);
+  if (!vfs || (!pictures && !entry_wanted && !background_wanted && !mouse_wanted)) {
     return;
   }
   rex::filesystem::Entry* entry = vfs->ResolvePath(kArchive);
@@ -159,6 +218,7 @@ void InstallMenuChanges(rex::filesystem::VirtualFileSystem* vfs) {
             movie.menu ? kMenuMovies[m - std::size(kButtonArtMovies)] : kButtonArtMovies[m];
         const bool active = !movie.menu                ? pictures
                             : wanted == kBackgroundMovie ? background_wanted
+                            : wanted == kMainMovie       ? mouse_wanted
                                                          : entry_wanted;
         if (active && std::string_view(name, length) == wanted &&
             movie.packed.empty() && size < (4u << 20)) {
@@ -192,8 +252,8 @@ void InstallMenuChanges(rex::filesystem::VirtualFileSystem* vfs) {
           REXLOG_INFO("menu data: {} version {}: {}", movie.name, int(art),
                       ok ? "ready" : "unchanged");
         } else {
-          REXLOG_WARN("menu data: {}: unchanged (fifastreet3_menu_script.cpp line {})", movie.name,
-                      g_menu_fail_line);
+          REXLOG_WARN("menu data: {}: unchanged (fifastreet3_menu_script.cpp line {}) {}",
+                      movie.name, g_menu_fail_line, g_menu_fail_text);
         }
       }
     }

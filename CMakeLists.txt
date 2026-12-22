@@ -37,8 +37,10 @@ set(FS3_SOURCES
     src/fifastreet3_hooks.cpp
     src/fifastreet3_install.cpp
     src/fifastreet3_launcher.cpp
+    src/fifastreet3_menu_compiler.cpp
     src/fifastreet3_menu_data.cpp
     src/fifastreet3_menu_script.cpp
+    src/fifastreet3_mouse.cpp
     src/fifastreet3_options.cpp
     src/fifastreet3_pc_settings.cpp
     src/fifastreet3_shader_prep.cpp

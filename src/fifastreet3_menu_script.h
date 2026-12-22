@@ -11,6 +11,7 @@
 #include <atomic>
 #include <cstdint>
 #include <span>
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -23,9 +24,11 @@ namespace fs3 {
 // The fe.big entries changed: main menu, pause menu, GAME SETTINGS (from each), background.
 inline constexpr std::string_view kMenuMovies[] = {
     "data/fe/MainMenu.big", "data/fe/67_pauseMenu.big", "data/fe/30_gameSettings.big",
-    "data/fe/69_gameSettings.big", "data/fe/backgroundManager.big"};
-// The last one: the picture behind the menus, on wide screens only (cvar wide_menu_art).
+    "data/fe/69_gameSettings.big", "data/fe/backgroundManager.big", "data/fe/main.big"};
+// The picture behind the menus, on wide screens only (cvar wide_menu_art).
 inline constexpr std::string_view kBackgroundMovie = kMenuMovies[4];
+// The movie the others run in: the mouse (cvar menu_mouse, fifastreet3_mouse_script.h).
+inline constexpr std::string_view kMainMovie = kMenuMovies[5];
 // How far the screen reaches past the 1280 x 720 stage on each side, in its units (0: 16:9 or
 // narrower, or not wanted). In fifastreet3_hooks.cpp.
 float WideSide();
@@ -53,6 +56,8 @@ std::vector<uint8_t> PatchMenuMovie(std::string_view name, std::span<const uint8
 // The fifastreet3_menu_script.cpp line of the check that stopped the last failed PatchMenuMovie
 // (0: none), for the log.
 extern int g_menu_fail_line;
+// A mistake in the mouse script, if that was it.
+extern std::string g_menu_fail_text;
 
 // In fifastreet3_menu_data.cpp:
 // Sets the game up to read its menu archive with the button pictures of the player's controller

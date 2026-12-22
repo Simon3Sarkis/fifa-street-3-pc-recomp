@@ -46,8 +46,8 @@ closes the game after the game's own Yes / No question.
 - **Display:** screen mode (windowed / borderless / exclusive), display, refresh rate, vsync,
   aspect ratio (auto, 16:9, 16:10, 21:9, 32:9).
 - **Graphics:** anti-aliasing (4x MSAA as on the console, 2x, off), resolution (640 x 360 for weak
-  GPUs, 720p as on the console, 1080p, 1440p, 4K up to 8K, sized for the aspect ratio), edge
-  smoothing (FXAA), texture filtering (up to 16x anisotropic).
+  GPUs, 720p as on the console, 1080p, 1440p, 4K up to 8K, sized for the aspect ratio),
+  texture filtering (up to 16x anisotropic).
 - **Upscaling:** NVIDIA DLSS, AMD FSR 3, AMD FSR 4 or Intel XeSS (Windows; what your graphics card
   can't run is greyed out), their quality (native, quality, balanced, performance, ultra
   performance), and how the picture is fitted to the screen (bilinear, AMD FSR 1, AMD CAS) with
@@ -61,14 +61,34 @@ closes the game after the game's own Yes / No question.
   SETTINGS), stereo or 5.1 surround, DualSense HD haptics.
 - **Controller:** vibration strength, trigger effects (DualSense resistance, or triggers that
   vibrate with the game on DualSense and Xbox One / Series pads), light bar colour, stick deadzone,
-  button pictures (auto, Xbox, PlayStation, Nintendo), Nintendo button layout (by position or by
+  button pictures (auto, Xbox, PlayStation, Nintendo, keyboard), Nintendo button layout (by position or by
   label).
 
-Left / right change a value, A opens its list. The mouse pointer shows only in the menus.
+Left / right change a value, A opens its list.
+
+**Mouse and keyboard:** in the menus the pointer highlights the option under it. Click to choose,
+right click to go back, wheel to move. The pointer goes away when you use a controller. The keyboard
+works next to any controller, and without a controller the game shows the keys instead of buttons:
+
+| Key | In a match | In the menus |
+|---|---|---|
+| W A S D | Move | Move |
+| Arrow keys | Right stick (drags) | Move |
+| K, Space or Enter | A: pass, tackle | Choose |
+| L or Backspace | B: shoot | Back |
+| J / I | X: lob / Y: flick, juggle | X / Y |
+| Q / E or Shift | LT: face up / RT: sprint | Turn the pages |
+| U / O | LB: switch player / RB: gamebreaker | |
+| R or Tab | Back: instant replay | |
+| Esc | Pause | Back |
+
+F / V press the sticks and 1 2 3 4 are the D-pad. To change a key, put its line from
+`fifastreet3.toml` (`keybind_a = "K,Space,Return"`) into `fifastreet3.user.toml`.
 
 **Wide screens:** with 16:10, 21:9 or 32:9 you see more of the pitch, and every screen fills the
 display with the game's own art: menus, pause, replays, goal celebrations, loading screens and
-movies. In a match the score bar, clock and replay box sit at the screen edges.
+movies. In a match the score bar and clock stay at the top in the middle; what the
+game puts at a side moves out to the edge of the screen.
 
 **DLSS, FSR and XeSS:** the match is drawn smaller and rebuilt at full size from several frames, with
 motion vectors made for the camera, every player and the ball; menus and score stay at full size.

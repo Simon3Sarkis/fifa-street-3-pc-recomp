@@ -128,7 +128,7 @@ std::vector<rex::ui::SettingsModel::GameOption> GameOptions() {
        {{"4x MSAA", "4", "As on the console.", {}},
         {"2x MSAA", "2", "A little faster.", {}},
         {"Off", "0", "Much faster on weak PCs: the court is drawn once per frame instead of in "
-                     "parts. Edge smoothing below hides most of the difference.", {}}}});
+                     "parts.", {}}}});
   options.push_back(
       {"player_shadows", "player_shadows", "Effects", "Player shadows",
        "Full: as on the console. Simple: only the soft shadow under the feet.", false,

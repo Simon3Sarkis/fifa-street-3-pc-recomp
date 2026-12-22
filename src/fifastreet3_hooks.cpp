@@ -36,6 +36,7 @@
 
 #include "fifastreet3_display.h"
 #include "fifastreet3_menu_script.h"
+#include "fifastreet3_mouse.h"
 #include "fifastreet3_options.h"
 #include "fifastreet3_pc_settings.h"
 
@@ -476,6 +477,10 @@ namespace fs3 {
 float WideSide() {
   const double aspect = REXCVAR_GET(wide_menu_art) ? std::min(RequestedAspect(), 4.0) : 0.0;
   return aspect > double(kStageAspect) + 0.01 ? float((kStageH * aspect - kStageW) * 0.5) : 0.0f;
+}
+StageView CurrentStageView() {
+  return {g_hud_shift_x.load(std::memory_order_relaxed), g_hud_shift_y.load(std::memory_order_relaxed),
+          g_apt_in_match.load(std::memory_order_relaxed)};
 }
 }  // namespace fs3
 
@@ -1790,13 +1795,24 @@ REX_HOOK_RAW(sub_821C8900) {
   const auto r1 = ctx.r1, r3 = ctx.r3, r4 = ctx.r4, r5 = ctx.r5;
   ctx.r3.u64 = 0;
   sub_821BEAF8(ctx, base);
-  const auto text = fs3::PcSettingsText(reinterpret_cast<const char*>(base + ctx.r3.u32));
+  const char* key = reinterpret_cast<const char*>(base + ctx.r3.u32);
+  const auto text = *key == '@' ? fs3::MouseText(key) : fs3::PcSettingsText(key);
   if (!text) {
     ctx.r3 = r3, ctx.r4 = r4, ctx.r5 = r5;
     __imp__sub_821C8900(ctx, base);
     return;
   }
   ReturnScriptString(ctx, base, r1, *text);
+}
+
+// sub_821D0138: FS3_Audio.PlaySound(name). Quiet while the mouse moves a list by several steps.
+REX_HOOK_RAW(sub_821D0138) {
+  if (fs3::MenuSoundsQuiet()) {
+    ctx.r3.u64 = 0;
+    sub_821BEB50(ctx, base);
+    return;
+  }
+  __imp__sub_821D0138(ctx, base);
 }
 
 // sub_821CB2A0: FS3_Profile.GetSetting(id); the PC screen's ids are the port's.
