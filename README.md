@@ -13,7 +13,7 @@ version: crashes, picture or sound differences, slowdowns.
 **No game files are in this repository or its releases.** You need your own copy of the game; everything
 derived from it (`game/`, `generated/`, `work/`, `out/`) stays local.
 
-## Playing (release 0.1.3)
+## Playing (release 1.0.0)
 
 1. Download the [latest release](https://github.com/Simon3Sarkis/fifa-street-3-pc-recomp/releases):
    `windows-x64.zip` for Windows, `linux-x86_64.tar.gz` for Linux and the Steam Deck. Unpack it anywhere.
@@ -75,8 +75,9 @@ motion vectors made for the camera, every player and the ball; menus and score s
 They replace MSAA. Quality draws 67% of the width and height (4K from 2560 x 1440), Balanced 58%,
 Performance 50%, Ultra performance 33%; Native draws 100% and only smooths the edges. DLSS needs an
 NVIDIA GeForce RTX, FSR 4 an AMD Radeon RX 6000 or newer; FSR 3 and XeSS run on all makers' cards.
-Each needs its maker's file next to the program (`nvngx_dlss.dll`; `amd_fidelityfx_loader_vk.dll` and
-`amd_fidelityfx_upscaler_vk.dll`; `libxess.dll`). They help where the graphics card is the limit: a
+The Windows download includes the makers' files (`nvngx_dlss.dll`; `amd_fidelityfx_loader_vk.dll` and
+`amd_fidelityfx_upscaler_vk.dll`; `libxess.dll`), under their own licences
+([notice](packaging/licenses/UPSCALERS-NOTICE.txt)), not this project's GPL-3.0. They help where the graphics card is the limit: a
 fast card already draws this game's scene in about a millisecond, and there they only cost time.
 
 **Frame rate:** **Automatic** by default: 60 as on the console, and on displays that can't show 60
@@ -160,7 +161,7 @@ settings, each with what it fixes and how it was measured.
 ```bash
 # In WSL, in the Linux build tree (sources synced from this checkout): build and package the release
 cmake --build out/build/linux-amd64-relwithdebinfo
-bash tools/make_release_linux.sh 0.1.3      # dist/fifastreet3-0.1.3-linux-x86_64.tar.gz
+bash tools/make_release_linux.sh 1.0.0      # dist/fifastreet3-1.0.0-linux-x86_64.tar.gz
 ```
 ```bash
 # From Git Bash on the PC: run a test script on the Deck over SSH (DECK=deck@<host> or tools/deck/deck.local)

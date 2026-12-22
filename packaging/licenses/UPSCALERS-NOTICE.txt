@@ -1,0 +1,18 @@
+Upscaler files in the Windows release
+=====================================
+
+These files belong to their makers and come unmodified, signed by them. Each is only loaded by the
+game's optional upscalers (PC SETTINGS > UPSCALING). The game runs without them: delete any you don't
+want. They are not part of this port's source code and are not covered by its GPL-3.0 licence, but by
+the licences named here (all in this folder).
+
+- nvngx_dlss.dll: NVIDIA DLSS 310.9.1, https://github.com/NVIDIA/DLSS
+  NVIDIA-RTX-SDK-LICENSE.txt. (c) NVIDIA Corporation. This software contains source code provided by
+  NVIDIA Corporation. NVIDIA, GeForce RTX and DLSS are trademarks of NVIDIA Corporation.
+- amd_fidelityfx_loader_vk.dll, amd_fidelityfx_upscaler_vk.dll: AMD FidelityFX SDK 2.4.0 (FSR 3.1 and
+  FSR 4), https://github.com/GPUOpen-LibrariesAndSDKs/FidelityFX-SDK
+  fsr3_sdk-LICENSE-SDK.md. (c) Advanced Micro Devices, Inc.
+- libxess.dll: Intel XeSS 2.0.2, https://github.com/intel/xess
+  xess-LICENSE-RUNTIME.txt, xess-third-party-programs.txt. (c) Intel Corporation.
+
+This port is not affiliated with or endorsed by NVIDIA, AMD or Intel.

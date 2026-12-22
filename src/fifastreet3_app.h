@@ -121,7 +121,7 @@ class FifaStreet3App : public rex::ReXApp {
     }
     rex::ui::LauncherDialog::Options options;
     options.title = "FIFA Street 3";
-    options.subtitle = "PC port  |  0.1.3";
+    options.subtitle = "PC port  |  1.0.0";
     options.game_path = defaults.game_data_root;
     options.settings_path = fs3::UserSettingsPath();
     options.display_font_path = rex::filesystem::GetExecutableFolder() / "fonts" / "Anton-Regular.ttf";
