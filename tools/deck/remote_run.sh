@@ -12,6 +12,8 @@ cd "$(dirname "$0")/../.."
 DECK="${DECK:-deck@steamdeck}"
 DEST="${DEST:-fifastreet3}"
 NAME="$1"; SCRIPT="$2"; shift 2
+# Test runs never vibrate the Deck. Passed from here too, so an older package on the Deck obeys it.
+[[ " $* " == *" --hid_rumble_enabled="* ]] || set -- "$@" --hid_rumble_enabled=false
 EXTRA=$(printf ' %q' "$@")
 SAVE_ENV=""
 [ "${SAVE:-}" = "1" ] && SAVE_ENV="-E SAVE=\$HOME/fifastreet3/save_fresh_profile"

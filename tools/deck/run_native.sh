@@ -25,6 +25,13 @@ if [ -n "$SCRIPT" ]; then
   [ -n "${SAVE:-}" ] && cp -r "$SAVE"/. "$UD"/
   ARGS+=("--input_script=$PKG/$SCRIPT" "--user_data_root=$UD" "--cache_root=${CACHE_ROOT:-$PKG/cache}"
          "--input_script_snap_dir=$PKG/snaps/$NAME")
+  # Test runs never vibrate the Deck (the owner's rule); a plain start keeps the player's setting.
+  [[ " $* " == *" --hid_rumble_enabled="* ]] || ARGS+=("--hid_rumble_enabled=false")
+  # A test that changes something in PC SETTINGS saves every setting, that one included, to the file
+  # normal play reads: put the file back as it was when the run ends.
+  UT="$PKG/fifastreet3.user.toml"; UT_OLD="$UD/user.toml.before"
+  [ -f "$UT" ] && cp -p "$UT" "$UT_OLD"
+  trap 'if [ -f "$UT_OLD" ]; then cp -p "$UT_OLD" "$UT"; else rm -f "$UT"; fi' EXIT
 fi
 echo "run $NAME (native): $(date +%T)"
 rm -f "runs/$NAME.mon.txt"
