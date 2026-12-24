@@ -184,3 +184,46 @@ re-run before any feature is merged.
 - **GPU readback** paths (CPU reading render targets) cost frame time; needed for 1:1, optimised later.
 - **Nothing here has been run yet.** Every statement about FIFA Street 3's internals is an expectation from similar
   EA games until Phase 1 confirms it.
+
+## 9. Next speed and testing ideas (2026-12-22, nothing here is started or measured)
+
+From notes shared between the owner's ports, checked against this project's files. Building, running and
+Deck tests start when the owner says so.
+
+1. **Linux: function calls take a detour.** The SDK builds x86-64 Linux with `-mcmodel=large`, meant for
+   programs over 2 GB; ours has 22 MB of code. Every call loads its target into a register first. Counted
+   in 6 MB from the middle of the released programs' main code section:
+
+   | Program | Direct calls | Calls through a register or memory |
+   |---|---|---|
+   | fifastreet3 0.1.3, Linux | 0 | 30,080 |
+   | fifastreet3 1.0.1, Linux | 0 | 30,155 |
+   | librexruntimerd.so 1.0.1, Linux | 30 | 77,641 |
+   | librexgpu-xenosrd.so 1.0.1, Linux (all 2.5 MB) | 4 | 34,174 |
+   | fifastreet3.exe 1.0.1, Windows | 20,204 | 3,145 |
+
+   **What it costs is not measured.** It is set in **two** places, and both have to change:
+   `cmake/rexglue_helpers.cmake` (`rexglue_apply_target_settings`, with `--no-relax`: the game's program)
+   and the SDK's top `CMakeLists.txt` (`if(NOT WIN32)`: the SDK libraries and what they contain).
+   Order: take it out for x86-64 only, count again (the game should look like Windows), stop at any
+   "relocation out of range"; then the match on the Deck, native build, old and new in turns
+   (`tools/deck/bench_ab.sh`). Watch the CPU clock too: less CPU work has let it drop before (NOTES 15).
+   Deck figures of the Linux build from before cannot be compared with later ones. Windows and Proton
+   are not affected.
+2. **One command that says whether a build is still good.** Today: separate scripts (`run_script.ps1`,
+   `check_match.py`, `frame_stats.py`, `imgdiff.py`). Wanted: start, menus, a match, pause, quit; pictures
+   against accepted ones, the slowest 1 % and the longest frames, no shader built while playing, exit code
+   0; a difference stops the release. The accepted pictures stay in `work/` (game art).
+3. **Guest registers in C++ variables.** Not used here: the generated code keeps every register in the
+   context structure. Needs the SDK's PowerPC tests with the options on, and proof that waiting loops
+   still read memory each time.
+4. **PGO, then link-time optimisation.** Neither is used. Train on one scene, measure on another; the
+   profile names the game's functions, so it stays in `work/`.
+5. **Sleeps under 1 ms.** `XThread::Delay` rounds down to whole milliseconds. The worst waiting loop here
+   (D3D's fence wait) is already handled by a hook that really sleeps (NOTES 13: 37.4 -> 44.9 FPS on the
+   Deck). Count the remaining short waits before doing more.
+6. **One SDK for all ports:** this game changes over last, and only when there is a reason.
+
+Rules for measuring: decide beforehand what would settle it and how many runs; old and new in turns, never
+against a number from another day; always give the slowest 1 % and the longest frames. The test PC's
+processor clock was lowered on 2026-12-22, so PC speeds from before cannot be compared with later ones.
